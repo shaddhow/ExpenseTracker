@@ -542,13 +542,23 @@ class DashboardFragment : Fragment() {
     private fun bindRecent(view: View, all: List<Transaction>) {
         val list = view.findViewById<RecyclerView>(R.id.rvRecent)
         val empty = view.findViewById<TextView>(R.id.tvEmptyRecent)
+        val btnSeeAll = view.findViewById<View>(R.id.tvSeeAllRecent)
         if (all.isEmpty()) {
             list.visibility = View.GONE
+            btnSeeAll.visibility = View.GONE
             empty.visibility = View.VISIBLE
+            recentAdapter.submitList(emptyList())
         } else {
             list.visibility = View.VISIBLE
+            btnSeeAll.visibility = View.VISIBLE
             empty.visibility = View.GONE
-            recentAdapter.submitList(all.take(3).map { TransactionListItem.Row(it) })
+            val items = all.take(5).map { TransactionListItem.Row(it) }
+            recentAdapter.submitList(items) {
+                list.post {
+                    list.requestLayout()
+                    view.requestLayout()
+                }
+            }
         }
     }
 
