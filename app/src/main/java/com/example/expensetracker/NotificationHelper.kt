@@ -213,4 +213,30 @@ object NotificationHelper {
         )
         alarmManager.cancel(pending)
     }
+
+    fun notifyAutoLogged(context: Context, title: String, amount: Long, isIncome: Boolean) {
+        if (!hasNotificationPermission(context)) return
+        createChannels(context)
+        val sign = if (isIncome) "+" else "−"
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            1003,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_app_logo)
+            .setContentTitle("Auto-logged $title")
+            .setContentText("$sign ${Format.taka(amount)} · Tap to view")
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % 10000).toInt() + 2000, notification)
+        } catch (_: SecurityException) {
+        }
+    }
 }

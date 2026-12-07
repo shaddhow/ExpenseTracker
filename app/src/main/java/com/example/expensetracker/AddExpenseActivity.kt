@@ -1,12 +1,17 @@
 package com.example.expensetracker
 
 import android.Manifest
+import android.app.Activity
 import android.app.DatePickerDialog
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -35,6 +40,34 @@ class AddExpenseActivity : AppCompatActivity() {
     private var editTxId: Long = -1L
     private var pendingCustomIconKey: String? = null
     private var onSnapBitmapReady: ((Bitmap) -> Unit)? = null
+    private var onVoiceTranscriptReady: ((String) -> Unit)? = null
+
+    private val voiceSpeechLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val transcript = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (transcript.isNotEmpty()) {
+                onVoiceTranscriptReady?.invoke(transcript)
+            } else {
+                Toast.makeText(this, "No speech detected", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private val voicePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchVoiceRecognizer()
+        } else {
+            Toast.makeText(this, "Microphone permission denied", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private val snapCameraLauncher = registerForActivityResult(
         ActivityResultContracts.TakePicturePreview()
@@ -88,6 +121,8 @@ class AddExpenseActivity : AppCompatActivity() {
 
         findViewById<ImageView>(R.id.btnClose).setOnClickListener { finish() }
         val btnAddAiSnap = findViewById<View>(R.id.btnAddAiSnap)
+        val btnAddVoiceLog = findViewById<View>(R.id.btnAddVoiceLog)
+        val btnAddPasteSms = findViewById<View>(R.id.btnAddPasteSms)
 
         // Segmented Type Toggle
         val toggleExpense = findViewById<TextView>(R.id.toggleExpense)
@@ -410,6 +445,130 @@ class AddExpenseActivity : AppCompatActivity() {
             )
         }
 
+        onVoiceTranscriptReady = { transcript ->
+            Toast.makeText(this, "Parsing voice...", Toast.LENGTH_SHORT).show()
+            SmartVoiceParser.parse(transcript) { items ->
+                if (isFinishing || isDestroyed) return@parse
+                if (items.isEmpty()) {
+                    Toast.makeText(this, "Could not find an amount in \"$transcript\"", Toast.LENGTH_LONG).show()
+                    return@parse
+                }
+                if (items.size == 1) {
+                    val single = items.first()
+                    etNote.setText(single.title)
+                    etNote.setSelection(single.title.length)
+                    if (single.isIncome) {
+                        updateTypeSelection("INCOME")
+                    } else {
+                        selectedCategory = single.category
+                        updateTypeSelection("EXPENSE")
+                    }
+                    val amtStr = single.amount.toString()
+                    etBigAmount.setText(amtStr)
+                    etBigAmount.setSelection(amtStr.length)
+                    HapticHelper.confirm(btnAddVoiceLog)
+                    Toast.makeText(this, "Voice filled: ${single.title}", Toast.LENGTH_SHORT).show()
+                } else {
+                    AppDialogs.showVoiceReviewSheet(
+                        context = this,
+                        transcript = transcript,
+                        items = items,
+                        onSaveAll = { chosen ->
+                            val nowMs = System.currentTimeMillis()
+                            chosen.forEachIndexed { i, item ->
+                                TransactionRepository.add(
+                                    context = this,
+                                    title = item.title,
+                                    category = item.category,
+                                    amount = item.amount,
+                                    isIncome = item.isIncome,
+                                    timeMillis = nowMs + i
+                                )
+                            }
+                            NotificationHelper.checkAndNotifyBudget(this)
+                            Toast.makeText(this, "Saved ${chosen.size} items from Voice", Toast.LENGTH_SHORT).show()
+                            finish()
+                        }
+                    )
+                }
+            }
+        }
+
+        btnAddVoiceLog.setOnClickListener {
+            HapticHelper.tap(it)
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                launchVoiceRecognizer()
+            } else {
+                AppDialogs.showPermissionDialog(
+                    context = this,
+                    iconRes = R.drawable.ic_mic,
+                    title = "Allow microphone access?",
+                    message = "ExpenseTracker uses the microphone for Voice Log so you can speak expenses naturally.",
+                    onAllow = { voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                )
+            }
+        }
+
+        btnAddPasteSms.setOnClickListener {
+            HapticHelper.tap(it)
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val clipText = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+            val prefillSms = clipText?.takeIf { MfsTransactionParser.looksLikeFinancialAlert(it) }
+
+            AppDialogs.showPasteSmsSheet(
+                context = this,
+                initialSms = prefillSms,
+                onAutoFill = { parsed, includeFee ->
+                    val finalAmt = if (!parsed.isIncome && includeFee) parsed.amount + parsed.fee else parsed.amount
+                    val finalTitle = if (!parsed.isIncome && includeFee && parsed.fee > 0L) {
+                        "${parsed.title} (+৳${parsed.fee} fee)"
+                    } else {
+                        parsed.title
+                    }
+                    etNote.setText(finalTitle)
+                    etNote.setSelection(finalTitle.length)
+                    if (parsed.isIncome) {
+                        updateTypeSelection("INCOME")
+                    } else {
+                        selectedCategory = parsed.category
+                        updateTypeSelection("EXPENSE")
+                    }
+                    val amtStr = finalAmt.toString()
+                    etBigAmount.setText(amtStr)
+                    etBigAmount.setSelection(amtStr.length)
+                },
+                onSave = { parsed, includeFee ->
+                    val dedupKey = parsed.trxId
+                    if (dedupKey != null && UserManager.hasProcessedTrxId(this, dedupKey)) {
+                        Toast.makeText(this, "TrxID $dedupKey was already logged", Toast.LENGTH_SHORT).show()
+                        return@showPasteSmsSheet
+                    }
+                    if (dedupKey != null) UserManager.markProcessedTrxId(this, dedupKey)
+                    val finalAmt = if (!parsed.isIncome && includeFee) parsed.amount + parsed.fee else parsed.amount
+                    val finalTitle = if (!parsed.isIncome && includeFee && parsed.fee > 0L) {
+                        "${parsed.title} (+৳${parsed.fee} fee)"
+                    } else {
+                        parsed.title
+                    }
+                    TransactionRepository.add(
+                        context = this,
+                        title = finalTitle,
+                        category = parsed.category,
+                        amount = finalAmt,
+                        isIncome = parsed.isIncome,
+                        timeMillis = calendar.timeInMillis
+                    )
+                    if (!parsed.isIncome) NotificationHelper.checkAndNotifyBudget(this)
+                    Toast.makeText(this, "Saved ${Format.taka(finalAmt)}", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+            )
+        }
+
         btnSave.setOnClickListener {
             HapticHelper.confirm(it)
             val amount = etBigAmount.text.toString().trim().toLongOrNull()
@@ -458,6 +617,18 @@ class AddExpenseActivity : AppCompatActivity() {
                 Toast.makeText(this, "Saved ${Format.taka(amount)}", Toast.LENGTH_SHORT).show()
             }
             finish()
+        }
+    }
+
+    private fun launchVoiceRecognizer() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak expenses (e.g. Cha 20, Rickshaw 40)")
+        }
+        try {
+            voiceSpeechLauncher.launch(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Voice input is not available on this device", Toast.LENGTH_SHORT).show()
         }
     }
 

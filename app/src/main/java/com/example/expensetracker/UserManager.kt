@@ -18,6 +18,8 @@ object UserManager {
     private const val KEY_MONTHLY_BUDGET = "monthly_budget"
     private const val KEY_DAILY_REMINDER = "daily_reminder_enabled"
     private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
+    private const val KEY_MFS_AUTO_DETECT = "mfs_auto_detect_enabled"
+    private const val KEY_PROCESSED_TRX_IDS = "processed_trx_ids"
     private const val KEY_BUDGET_ALERT_MONTH = "budget_alert_month"
     private const val DEFAULT_MONTHLY_BUDGET = 30_000L
 
@@ -127,6 +129,30 @@ object UserManager {
 
     fun setHapticEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_HAPTIC_ENABLED, enabled).apply()
+    }
+
+    fun isMfsAutoDetectEnabled(context: Context): Boolean {
+        return getPrefs(context).getBoolean(KEY_MFS_AUTO_DETECT, false)
+    }
+
+    fun setMfsAutoDetectEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_MFS_AUTO_DETECT, enabled).apply()
+    }
+
+    fun hasProcessedTrxId(context: Context, trxKey: String): Boolean {
+        val raw = getPrefs(context).getString(KEY_PROCESSED_TRX_IDS, "") ?: ""
+        if (raw.isEmpty()) return false
+        return raw.split("|").contains(trxKey)
+    }
+
+    fun markProcessedTrxId(context: Context, trxKey: String) {
+        val raw = getPrefs(context).getString(KEY_PROCESSED_TRX_IDS, "") ?: ""
+        val list = if (raw.isEmpty()) mutableListOf() else raw.split("|").toMutableList()
+        if (!list.contains(trxKey)) {
+            list.add(trxKey)
+            val trimmed = if (list.size > 150) list.takeLast(150) else list
+            getPrefs(context).edit().putString(KEY_PROCESSED_TRX_IDS, trimmed.joinToString("|")).apply()
+        }
     }
 
     fun getLastBudgetAlertMonth(context: Context): String {
