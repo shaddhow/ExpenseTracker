@@ -46,6 +46,7 @@ dependencies {
     debugImplementation(libs.firebase.appcheck.debug)
     releaseImplementation(libs.firebase.appcheck.playintegrity)
     implementation(libs.mlkit.image.labeling)
+    implementation(libs.mlkit.text.recognition)
     implementation(libs.play.services.auth)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)

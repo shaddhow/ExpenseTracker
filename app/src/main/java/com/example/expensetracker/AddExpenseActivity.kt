@@ -69,21 +69,24 @@ class AddExpenseActivity : AppCompatActivity() {
         }
     }
 
+    private var pendingCaptureUri: Uri? = null
+
     private val snapCameraLauncher = registerForActivityResult(
-        ActivityResultContracts.TakePicturePreview()
-    ) { bitmap: Bitmap? ->
-        if (bitmap != null) onSnapBitmapReady?.invoke(bitmap)
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCaptureUri
+        if (success && uri != null) {
+            val bitmap = SnapImageUtils.decodeBitmap(this, uri)
+            if (bitmap != null) onSnapBitmapReady?.invoke(bitmap)
+            else Toast.makeText(this, "Could not read captured photo", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private val snapGalleryLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            val bitmap = try {
-                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-            } catch (_: Exception) {
-                null
-            }
+            val bitmap = SnapImageUtils.decodeBitmap(this, uri)
             if (bitmap != null) {
                 onSnapBitmapReady?.invoke(bitmap)
             } else {
@@ -96,10 +99,16 @@ class AddExpenseActivity : AppCompatActivity() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            snapCameraLauncher.launch(null)
+            launchSnapCamera()
         } else {
             Toast.makeText(this, "Camera permission denied", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun launchSnapCamera() {
+        val uri = SnapImageUtils.createCaptureUri(this)
+        pendingCaptureUri = uri
+        snapCameraLauncher.launch(uri)
     }
 
     private val incomeSources = listOf(
@@ -429,7 +438,7 @@ class AddExpenseActivity : AppCompatActivity() {
                         Manifest.permission.CAMERA
                     ) == PackageManager.PERMISSION_GRANTED
                     if (granted) {
-                        snapCameraLauncher.launch(null)
+                        launchSnapCamera()
                     } else {
                         AppDialogs.showPermissionDialog(
                             context = this,

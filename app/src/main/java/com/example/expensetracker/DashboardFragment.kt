@@ -30,17 +30,24 @@ class DashboardFragment : Fragment() {
 
     private lateinit var recentAdapter: TransactionAdapter
 
+    private var pendingCaptureUri: Uri? = null
+
     private val snapCameraLauncher = registerForActivityResult(
-        ActivityResultContracts.TakePicturePreview()
-    ) { bitmap: Bitmap? ->
-        if (bitmap != null && isAdded) handleSnapBitmap(bitmap)
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCaptureUri
+        if (success && uri != null && isAdded) {
+            val bitmap = SnapImageUtils.decodeBitmap(requireContext(), uri)
+            if (bitmap != null) handleSnapBitmap(bitmap)
+            else AppFeedback.show(requireActivity(), "Could not read captured photo", AppFeedback.Tone.ERROR)
+        }
     }
 
     private val snapGalleryLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null && isAdded) {
-            val bitmap = decodeUriBitmap(uri)
+            val bitmap = SnapImageUtils.decodeBitmap(requireContext(), uri)
             if (bitmap != null) {
                 handleSnapBitmap(bitmap)
             } else {
@@ -53,7 +60,7 @@ class DashboardFragment : Fragment() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted && isAdded) {
-            snapCameraLauncher.launch(null)
+            launchSnapCamera()
         } else if (isAdded) {
             AppFeedback.show(requireActivity(), "Camera permission denied", AppFeedback.Tone.ERROR)
         }
@@ -570,7 +577,7 @@ class DashboardFragment : Fragment() {
                     Manifest.permission.CAMERA
                 ) == PackageManager.PERMISSION_GRANTED
                 if (granted) {
-                    snapCameraLauncher.launch(null)
+                    launchSnapCamera()
                 } else {
                     AppDialogs.showPermissionDialog(
                         context = requireContext(),
@@ -584,6 +591,12 @@ class DashboardFragment : Fragment() {
             onChooseGallery = { snapGalleryLauncher.launch("image/*") },
             onRemovePhoto = {}
         )
+    }
+
+    private fun launchSnapCamera() {
+        val uri = SnapImageUtils.createCaptureUri(requireContext())
+        pendingCaptureUri = uri
+        snapCameraLauncher.launch(uri)
     }
 
     private fun decodeUriBitmap(uri: Uri): Bitmap? {

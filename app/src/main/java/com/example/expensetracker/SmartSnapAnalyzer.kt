@@ -10,6 +10,8 @@ import com.google.firebase.ai.type.content
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,7 +36,7 @@ object SmartSnapAnalyzer {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun analyze(bitmap: Bitmap, onResult: (SnapResult) -> Unit) {
-        val scaled = scaleDown(bitmap, 768)
+        val scaled = scaleDown(bitmap, 1280)
         scope.launch {
             val cloud = tryGemini(scaled)
             if (cloud != null) {
@@ -51,6 +53,8 @@ object SmartSnapAnalyzer {
                 .generativeModel("gemini-2.5-flash")
             val prompt = """
                 Identify the main expense item or service in this photo for a Bangladeshi expense tracker.
+                If the photo shows a printed receipt, bill, invoice, or mobile payment screen, READ its text and use the merchant/main item as title and the grand total as amount.
+                The image may be rotated, blurry, or low-light: do your best.
                 Examples: Chips, Cha, Burger, Biryani, Rickshaw, CNG, Bus, Medicine, T-shirt, Notebook, Receipt item.
                 Reply with ONLY valid JSON (no markdown, no explanation):
                 {"title":"Short 1-3 word item name","category":"Food|Transport|Shopping|Bills|Leisure|Education|Health|Other","amount":null}
@@ -103,6 +107,63 @@ object SmartSnapAnalyzer {
     }
 
     private fun runMlKitFallback(bitmap: Bitmap, onResult: (SnapResult) -> Unit) {
+        val image = InputImage.fromBitmap(bitmap, 0)
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            .process(image)
+            .addOnSuccessListener { visionText ->
+                val ocr = parseOcrText(visionText.text)
+                if (ocr != null) {
+                    mainHandler.post { onResult(ocr) }
+                } else {
+                    runImageLabeling(bitmap, onResult)
+                }
+            }
+            .addOnFailureListener { runImageLabeling(bitmap, onResult) }
+    }
+
+    private val OCR_AMOUNT_REGEX = Regex(
+        """(?:total|grand\s*total|net\s*amount|payable|amount|bdt|tk\.?|taka|৳)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun parseOcrText(raw: String): SnapResult? {
+        val text = raw.trim()
+        if (text.length < 4) return null
+
+        val amount = OCR_AMOUNT_REGEX.findAll(text)
+            .mapNotNull { it.groupValues[1].replace(",", "").toDoubleOrNull()?.toLong() }
+            .filter { it in 1..10_000_000 }
+            .maxOrNull()
+
+        val low = text.lowercase()
+        val category = when {
+            Regex("restaurant|cafe|food|burger|pizza|kfc|tea|coffee|chicken|biryani|bakery|chaldal|shwapno|agora").containsMatchIn(low) -> Category.FOOD
+            Regex("uber|pathao|fuel|petrol|ticket|bus|train|fare").containsMatchIn(low) -> Category.TRANSPORT
+            Regex("pharmacy|medicine|hospital|clinic|diagnostic|tablet").containsMatchIn(low) -> Category.HEALTH
+            Regex("desco|dpdc|wasa|titas|bill|electric|internet|recharge").containsMatchIn(low) -> Category.BILLS
+            Regex("book|stationery|school|tuition").containsMatchIn(low) -> Category.EDUCATION
+            Regex("mall|shop|fashion|garments|daraz|store").containsMatchIn(low) -> Category.SHOPPING
+            else -> Category.OTHER
+        }
+
+        val title = text.lines()
+            .map { it.trim() }
+            .firstOrNull { line ->
+                line.length in 3..28 &&
+                    line.count { it.isLetter() } >= 3 &&
+                    !line.contains(Regex("[0-9]{4,}")) &&
+                    !line.contains(Regex("(?i)invoice|receipt|date|time|tel|phone|vat|bin"))
+            }
+            ?.lowercase()
+            ?.split(" ")
+            ?.joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+            ?: category.label
+
+        if (amount == null && category == Category.OTHER) return null
+        return SnapResult(title = title, category = category, amount = amount, usedCloudAi = false)
+    }
+
+    private fun runImageLabeling(bitmap: Bitmap, onResult: (SnapResult) -> Unit) {
         val image = InputImage.fromBitmap(bitmap, 0)
         val labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
         labeler.process(image)
