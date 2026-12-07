@@ -227,7 +227,7 @@ class DashboardFragment : Fragment() {
 
                 val column = LinearLayout(requireContext()).apply {
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-                    gravity = Gravity.BOTTOM
+                    gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
@@ -253,17 +253,8 @@ class DashboardFragment : Fragment() {
                     }
                 }
 
-                val trackFrame = android.widget.FrameLayout(requireContext()).apply {
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxHeight.toInt()).apply {
-                        marginStart = barGap
-                        marginEnd = barGap
-                    }
-                    setBackgroundResource(R.drawable.bg_bar_track)
-                    alpha = if (selectedBarIndex == null || isSelected) 1f else 0.72f
-                }
-
                 if (value > 0L) {
-                    val barHeight = (maxHeight * value / maxValue).toInt().coerceAtLeast((18 * density).toInt())
+                    val barHeight = (maxHeight * value / maxValue).toInt().coerceAtLeast((16 * density).toInt())
                     val ratio = value / maxValue
                     val barDrawable = when {
                         ratio > 0.75f -> R.drawable.bg_bar_high
@@ -271,17 +262,20 @@ class DashboardFragment : Fragment() {
                         else -> R.drawable.bg_bar_active
                     }
                     val bar = View(requireContext()).apply {
-                        layoutParams = android.widget.FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            barHeight,
-                            Gravity.BOTTOM
-                        )
+                        layoutParams = LinearLayout.LayoutParams((26 * density).toInt(), barHeight)
                         setBackgroundResource(barDrawable)
+                        alpha = if (selectedBarIndex == null || isSelected) 1f else 0.72f
+                        contentDescription = "${labels[index]}: ${Format.taka(value)}"
                     }
-                    trackFrame.addView(bar)
+                    column.addView(bar)
+                } else {
+                    val emptyBar = View(requireContext()).apply {
+                        layoutParams = LinearLayout.LayoutParams((30 * density).toInt(), (8 * density).toInt())
+                        setBackgroundResource(R.drawable.bg_bar_inactive)
+                        contentDescription = "${labels[index]}: ${Format.taka(0)}"
+                    }
+                    column.addView(emptyBar)
                 }
-                trackFrame.contentDescription = "${labels[index]}: ${Format.taka(value)}"
-                column.addView(trackFrame)
                 bars.addView(column)
 
                 days.addView(TextView(requireContext()).apply {
@@ -291,15 +285,19 @@ class DashboardFragment : Fragment() {
                     }
                     gravity = Gravity.CENTER
                     text = labels[index]
-                    textSize = 10.5f
+                    textSize = 11f
                     setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
                     if (isSelected) {
                         val pillBg = android.graphics.drawable.GradientDrawable().apply {
-                            setColor(ContextCompat.getColor(requireContext(), R.color.hero_start))
+                            setColor(ContextCompat.getColor(requireContext(), R.color.bg_card))
                             cornerRadius = 999f * density
+                            setStroke(
+                                (1f * density).toInt(),
+                                ContextCompat.getColor(requireContext(), R.color.border_subtle)
+                            )
                         }
                         background = pillBg
-                        setTextColor(ContextCompat.getColor(requireContext(), R.color.hero_text))
+                        setTextColor(ContextCompat.getColor(requireContext(), R.color.accent_text))
                         setTypeface(typeface, android.graphics.Typeface.BOLD)
                     } else if (isToday) {
                         setTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))

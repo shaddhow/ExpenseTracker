@@ -2,43 +2,41 @@
 <resources>
     <!-- ===== Typography ===== -->
     <style name="TextScreenTitle">
-        <item name="android:fontFamily">sans-serif-black</item>
-        <item name="android:letterSpacing">-0.025</item>
+        <item name="android:fontFamily">@font/plus_jakarta_extrabold</item>
+        <item name="android:letterSpacing">-0.03</item>
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">24sp</item>
+        <item name="android:textSize">26sp</item>
     </style>
 
     <style name="TextHeroAmount">
-        <item name="android:fontFamily">sans-serif-black</item>
+        <item name="android:fontFamily">@font/plus_jakarta_extrabold</item>
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:letterSpacing">-0.03</item>
         <item name="android:textColor">@color/hero_text</item>
-        <item name="android:textSize">36sp</item>
+        <item name="android:textSize">38sp</item>
     </style>
 
     <style name="TextSectionTitle">
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:fontFamily">@font/plus_jakarta_bold</item>
+        <item name="android:letterSpacing">-0.015</item>
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">16sp</item>
+        <item name="android:textSize">18sp</item>
     </style>
 
     <style name="TextRowTitle">
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/plus_jakarta_bold</item>
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">15sp</item>
     </style>
 
     <style name="TextRowAmount">
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/plus_jakarta_extrabold</item>
         <item name="android:fontFeatureSettings">tnum</item>
-        <item name="android:textStyle">bold</item>
         <item name="android:textSize">15sp</item>
     </style>
 
     <style name="TextCaption">
-        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:fontFamily">@font/plus_jakarta_regular</item>
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textSize">12sp</item>
     </style>
@@ -48,7 +46,7 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:background">@null</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:gravity">center_horizontal</item>
@@ -69,7 +67,7 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">7dp</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/plus_jakarta_semibold</item>
         <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">12sp</item>

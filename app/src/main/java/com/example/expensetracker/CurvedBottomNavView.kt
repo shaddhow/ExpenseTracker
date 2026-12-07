@@ -8,11 +8,7 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.Shader
-import android.os.Build
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -21,17 +17,11 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Floating bottom navigation bar with a curved "cradle" notch.
- *
- * Exact proportions and cubic ease-out animation from the HTML redesign:
- * - 4 tabs (Home, History, Analytics, Profile) at 20.9%, 40.3%, 59.7%, 79.1% of bar width
- * - Bar height 64dp, corner radius 24dp, notch 64dp wide x 30dp deep
- * - Raised 40dp lime puck sitting 16dp above the bar top
+ * Floating 36dp-rounded pill bottom navigation bar with a raised 56dp lime active puck
+ * and translucent lime halo ring, matching the HTML design.
  */
 class CurvedBottomNavView @JvmOverloads constructor(
     context: Context,
@@ -48,13 +38,10 @@ class CurvedBottomNavView @JvmOverloads constructor(
         Item(R.drawable.ic_nav_profile, "Profile")
     )
 
-    // Exact tab center fractions from HTML: CX=[56,108,160,212] on width 268
-    private val centerFractions = floatArrayOf(56f / 268f, 108f / 268f, 160f / 268f, 212f / 268f)
+    // Even 4-column grid matching CSS grid-template-columns: repeat(4, 1fr)
+    private val centerFractions = floatArrayOf(0.125f, 0.375f, 0.625f, 0.875f)
 
-    /** Called when the user picks a tab. Gives the new tab index. */
     var onItemSelected: ((Int) -> Unit)? = null
-
-    /** Called when the user taps the tab that is already selected. */
     var onItemReselected: ((Int) -> Unit)? = null
 
     var selectedIndex = 0
@@ -63,22 +50,16 @@ class CurvedBottomNavView @JvmOverloads constructor(
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
 
-    // ----- Design values (dp) — scaled proportionally for 400-427dp Android screens -----
-    private val barHeight = dp(68f)
-    private val topSpace = dp(22f)          // room above bar for the 20dp raised puck
-    private val bottomSpace = dp(10f)       // room below bar for soft drop shadow
-    private val cornerRadius = dp(26f)
-    private val notchHalfWidth = dp(40f)
-    private val notchDepth = dp(38f)
-    private val notchControl = dp(27f)
-    private val puckSize = dp(48f)
+    private val barHeight = dp(72f)
+    private val topSpace = dp(22f)
+    private val bottomSpace = dp(10f)
+    private val cornerRadius = dp(36f)
+    private val puckSize = dp(56f)
     private val puckRaise = dp(16f)
-    private val iconSize = dp(25f).toInt()
-    private val tabHitWidth = dp(56f)
-    private val tabTopOffset = dp(14f)
-    private val tabHeight = dp(48f)
+    private val iconSize = dp(24f).toInt()
+    private val tabHitWidth = dp(64f)
+    private val tabHeight = dp(52f)
 
-    // ----- Paint -----
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = ContextCompat.getColor(context, R.color.nav_bar)
@@ -91,30 +72,23 @@ class CurvedBottomNavView @JvmOverloads constructor(
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         val isDark = UserManager.isDarkMode(context)
-        color = if (isDark) Color.argb(110, 0, 0, 0) else Color.argb(24, 15, 23, 42)
-        maskFilter = BlurMaskFilter(dp(12f), BlurMaskFilter.Blur.NORMAL)
-    }
-    private val puckGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
-    private val haloArchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = dp(1.2f)
-        color = Color.argb(65, 163, 230, 53)
+        color = if (isDark) Color.argb(110, 0, 0, 0) else Color.argb(26, 15, 23, 42)
+        maskFilter = BlurMaskFilter(dp(14f), BlurMaskFilter.Blur.NORMAL)
     }
     private val limeColor = ContextCompat.getColor(context, R.color.lime)
+    private val haloRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(6f)
+        color = Color.argb(64, Color.red(limeColor), Color.green(limeColor), Color.blue(limeColor))
+    }
 
-    private val barPath = Path()
-    private val cornerRect = RectF()
-
+    private val barRect = RectF()
     private val tabViews = ArrayList<ImageView>()
     private val puck = FrameLayout(context)
     private val puckIcon = ImageView(context)
 
-    private var notchX = 0f
+    private var puckX = 0f
     private var animator: ValueAnimator? = null
-
-    // Cubic ease-out: 1 - (1 - t)^3 (exact curve used in HTML JS)
     private val cubicEaseOut = TimeInterpolator { t -> 1f - (1f - t).pow(3) }
 
     private val inactiveTint = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.nav_icon_inactive))
@@ -148,7 +122,7 @@ class CurvedBottomNavView @JvmOverloads constructor(
 
         puck.apply {
             setBackgroundResource(R.drawable.bg_nav_puck)
-            elevation = dp(3f)
+            elevation = dp(4f)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
         puckIcon.apply {
@@ -162,103 +136,81 @@ class CurvedBottomNavView @JvmOverloads constructor(
         updateTabIconVisibility(animate = false)
     }
 
-    // ---------------------------------------------------------------- public API
-
     fun select(index: Int, animate: Boolean = true, notify: Boolean = false) {
         require(index in items.indices) { "Tab index out of range: $index" }
         val changed = index != selectedIndex
         selectedIndex = index
         puckIcon.setImageResource(items[index].icon)
-        updateTabIconVisibility(animate && changed)
-        moveNotchTo(centerXFor(index), animate && changed && width > 0)
+        updateTabIconVisibility(animate)
+
+        if (width > 0) {
+            movePuckTo(width * centerFractions[index], animate)
+        }
         if (notify && changed) onItemSelected?.invoke(index)
     }
-
-    // ---------------------------------------------------------------- touch handling
 
     private fun onTabClicked(index: Int) {
         if (index == selectedIndex) {
             onItemReselected?.invoke(index)
             return
         }
-        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         select(index, animate = true, notify = true)
     }
 
-    // ---------------------------------------------------------------- measure & layout
-
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val height = (topSpace + barHeight + bottomSpace).toInt()
-        val width = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(width, height)
-        tabViews.forEach {
-            it.measure(
-                MeasureSpec.makeMeasureSpec(tabHitWidth.toInt(), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(tabHeight.toInt(), MeasureSpec.EXACTLY)
-            )
-        }
-        puck.measure(
-            MeasureSpec.makeMeasureSpec(puckSize.toInt(), MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(puckSize.toInt(), MeasureSpec.EXACTLY)
-        )
+        val totalHeight = (topSpace + barHeight + bottomSpace).toInt()
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(totalHeight, MeasureSpec.EXACTLY))
+        val tabSpecW = MeasureSpec.makeMeasureSpec(tabHitWidth.toInt(), MeasureSpec.EXACTLY)
+        val tabSpecH = MeasureSpec.makeMeasureSpec(tabHeight.toInt(), MeasureSpec.EXACTLY)
+        tabViews.forEach { it.measure(tabSpecW, tabSpecH) }
+        val puckSpec = MeasureSpec.makeMeasureSpec(puckSize.toInt(), MeasureSpec.EXACTLY)
+        puck.measure(puckSpec, puckSpec)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        val w = (right - left).toFloat()
-        val tabTop = (topSpace + tabTopOffset).toInt()
+        val w = right - left
+        val tabTop = (topSpace + (barHeight - tabHeight) / 2f).toInt()
         tabViews.forEachIndexed { index, tab ->
-            val center = centerXFor(index, w)
-            tab.layout(
-                (center - tabHitWidth / 2).toInt(),
-                tabTop,
-                (center + tabHitWidth / 2).toInt(),
-                (tabTop + tabHeight).toInt()
-            )
+            val cx = w * centerFractions[index]
+            val l = (cx - tabHitWidth / 2).toInt()
+            tab.layout(l, tabTop, l + tabHitWidth.toInt(), tabTop + tabHeight.toInt())
         }
-        puck.layout(0, (topSpace - puckRaise).toInt(), puckSize.toInt(), (topSpace - puckRaise + puckSize).toInt())
-        if (animator?.isRunning != true) {
-            notchX = centerXFor(selectedIndex, w)
+        val puckTop = (topSpace - puckRaise).toInt()
+        puck.layout(0, puckTop, puckSize.toInt(), puckTop + puckSize.toInt())
+        if (puckX == 0f && w > 0) {
+            puckX = w * centerFractions[selectedIndex]
         }
         positionPuck()
     }
 
-    private fun centerXFor(index: Int, w: Float = width.toFloat()): Float {
-        if (w <= 0f) return 0f
-        val minCx = cornerRadius + notchHalfWidth
-        val maxCx = w - cornerRadius - notchHalfWidth
-        return (w * centerFractions[index]).coerceIn(minCx, maxCx)
-    }
-
-    // ---------------------------------------------------------------- animation
-
-    private fun moveNotchTo(target: Float, animate: Boolean) {
+    private fun movePuckTo(target: Float, animate: Boolean) {
         animator?.cancel()
         if (!animate) {
-            notchX = target
+            puckX = target
             positionPuck()
             invalidate()
             return
         }
-        val start = notchX
+        val start = puckX
         animator = ValueAnimator.ofFloat(start, target).apply {
-            duration = 320L
+            duration = 280L
             interpolator = cubicEaseOut
             addUpdateListener {
-                notchX = it.animatedValue as Float
+                puckX = it.animatedValue as Float
                 positionPuck()
                 invalidate()
             }
             start()
         }
         puckIcon.animate().cancel()
-        puckIcon.scaleX = 0.7f
-        puckIcon.scaleY = 0.7f
-        puckIcon.animate().scaleX(1f).scaleY(1f).setDuration(260L)
-            .setInterpolator(OvershootInterpolator(1.6f)).start()
+        puckIcon.scaleX = 0.78f
+        puckIcon.scaleY = 0.78f
+        puckIcon.animate().scaleX(1f).scaleY(1f).setDuration(240L)
+            .setInterpolator(OvershootInterpolator(1.5f)).start()
     }
 
     private fun positionPuck() {
-        puck.translationX = notchX - puckSize / 2
+        puck.translationX = puckX - puckSize / 2
     }
 
     private fun updateTabIconVisibility(animate: Boolean) {
@@ -274,75 +226,24 @@ class CurvedBottomNavView @JvmOverloads constructor(
         }
     }
 
-    // ---------------------------------------------------------------- drawing
+    override fun dispatchDraw(canvas: Canvas) {
+        if (width > 0) {
+            barRect.set(0f, topSpace, width.toFloat(), topSpace + barHeight)
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (width == 0) return
-        buildBarPath(notchX)
+            // Soft diffused shadow below the floating pill
+            canvas.save()
+            canvas.translate(0f, dp(4f))
+            canvas.drawRoundRect(barRect, cornerRadius, cornerRadius, shadowPaint)
+            canvas.restore()
 
-        val shadowOffset = dp(4f)
-        canvas.save()
-        canvas.translate(0f, shadowOffset)
-        canvas.drawPath(barPath, shadowPaint)
-        canvas.restore()
+            // Pill surface + 1dp subtle border
+            canvas.drawRoundRect(barRect, cornerRadius, cornerRadius, barPaint)
+            canvas.drawRoundRect(barRect, cornerRadius, cornerRadius, strokePaint)
 
-        canvas.drawPath(barPath, barPaint)
-        canvas.drawPath(barPath, strokePaint)
-
-        // Soft light shadow/glow + subtle halo arch around the active puck
-        val puckCenterY = topSpace - puckRaise + puckSize / 2f
-        val glowRadius = puckSize / 2f + dp(14f)
-        puckGlowPaint.shader = RadialGradient(
-            notchX,
-            puckCenterY,
-            glowRadius,
-            intArrayOf(
-                Color.argb(70, Color.red(limeColor), Color.green(limeColor), Color.blue(limeColor)),
-                Color.argb(0, Color.red(limeColor), Color.green(limeColor), Color.blue(limeColor))
-            ),
-            floatArrayOf(0.35f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(notchX, puckCenterY, glowRadius, puckGlowPaint)
-
-        val archRadius = puckSize / 2f + dp(5f)
-        canvas.drawArc(
-            notchX - archRadius,
-            puckCenterY - archRadius,
-            notchX + archRadius,
-            puckCenterY + archRadius,
-            195f,
-            150f,
-            false,
-            haloArchPaint
-        )
-    }
-
-    private fun buildBarPath(centerX: Float) {
-        val w = width.toFloat()
-        val top = topSpace
-        val bottom = topSpace + barHeight
-        val r = cornerRadius
-        val cx = min(max(centerX, r + notchHalfWidth), w - r - notchHalfWidth)
-
-        barPath.reset()
-        barPath.moveTo(r, top)
-        barPath.lineTo(cx - notchHalfWidth, top)
-        barPath.cubicTo(cx - notchControl, top, cx - notchControl, top + notchDepth, cx, top + notchDepth)
-        barPath.cubicTo(cx + notchControl, top + notchDepth, cx + notchControl, top, cx + notchHalfWidth, top)
-        barPath.lineTo(w - r, top)
-        cornerRect.set(w - 2 * r, top, w, top + 2 * r)
-        barPath.arcTo(cornerRect, 270f, 90f)
-        barPath.lineTo(w, bottom - r)
-        cornerRect.set(w - 2 * r, bottom - 2 * r, w, bottom)
-        barPath.arcTo(cornerRect, 0f, 90f)
-        barPath.lineTo(r, bottom)
-        cornerRect.set(0f, bottom - 2 * r, 2 * r, bottom)
-        barPath.arcTo(cornerRect, 90f, 90f)
-        barPath.lineTo(0f, top + r)
-        cornerRect.set(0f, top, 2 * r, top + 2 * r)
-        barPath.arcTo(cornerRect, 180f, 90f)
-        barPath.close()
+            // Translucent lime halo ring around the raised puck (drawn before children so puck sits cleanly inside)
+            val puckCenterY = topSpace - puckRaise + puckSize / 2f
+            canvas.drawCircle(puckX, puckCenterY, puckSize / 2f + dp(3f), haloRingPaint)
+        }
+        super.dispatchDraw(canvas)
     }
 }
