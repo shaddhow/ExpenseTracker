@@ -2,7 +2,6 @@
 .gradle
 /local.properties
 app/google-services.json
-GEMINI.md
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -14,6 +13,4 @@ GEMINI.md
 /captures
 .externalNativeBuild
 .cxx
-local.properties
-app/google-services.json
-GEMINI.md
+PROJECT_NOTES.md
