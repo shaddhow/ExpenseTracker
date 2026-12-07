@@ -1,27 +1,39 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Vertical bar (35.3, 35.3, 8.5 x 37.4, r=4.25) -->
-    <path
-        android:fillColor="#F8FAFC"
-        android:pathData="M39.55,35.3a4.25,4.25 0 0,1 4.25,4.25v28.9a4.25,4.25 0 0,1 -4.25,4.25a4.25,4.25 0 0,1 -4.25,-4.25v-28.9a4.25,4.25 0 0,1 4.25,-4.25z" />
-    <!-- Top bar (35.3, 35.3, 37.4 x 8.5, r=4.25) -->
-    <path
-        android:fillColor="#F8FAFC"
-        android:pathData="M39.55,35.3h28.9a4.25,4.25 0 0,1 0,8.5h-28.9a4.25,4.25 0 0,1 0,-8.5z" />
-    <!-- Middle lime bar (35.3, 49.75, 27.2 x 8.5, r=4.25) -->
-    <path
-        android:fillColor="#A3E635"
-        android:pathData="M39.55,49.75h18.7a4.25,4.25 0 0,1 0,8.5h-18.7a4.25,4.25 0 0,1 0,-8.5z" />
-    <!-- Bottom bar (35.3, 64.2, 37.4 x 8.5, r=4.25) -->
-    <path
-        android:fillColor="#F8FAFC"
-        android:pathData="M39.55,64.2h28.9a4.25,4.25 0 0,1 0,8.5h-28.9a4.25,4.25 0 0,1 0,-8.5z" />
-    <!-- Lime coin (cx=71, cy=54, r=5.1) -->
-    <path
-        android:fillColor="#A3E635"
-        android:pathData="M71,54m-5.1,0a5.1,5.1 0,1 0,10.2 0a5.1,5.1 0,1 0,-10.2 0" />
+    <group
+        android:pivotX="24"
+        android:pivotY="24"
+        android:scaleX="1.7"
+        android:scaleY="1.7"
+        android:translateX="30"
+        android:translateY="30">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M10,17v-5a2,2 0,0 1,2 -2h5 M31,10h5a2,2 0,0 1,2 2v5 M38,31v5a2,2 0,0 1,-2 2h-5 M17,38h-5a2,2 0,0 1,-2 -2v-5"
+            android:strokeColor="#F8FAFC"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3" />
+        <path
+            android:fillColor="#A3E635"
+            android:pathData="M24,24m-9,0a9,9 0,1 0,18 0a9,9 0,1 0,-18 0" />
+        <group
+            android:pivotX="24.45"
+            android:pivotY="24.05"
+            android:scaleX="1.12"
+            android:scaleY="1.12"
+            android:translateX="-0.45"
+            android:translateY="-0.05">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M19.5,20.3C19.5,18.7 20.4,17.9 21.5,17.9C22.1,17.9 22.5,18.5 22.5,19.5V26C22.5,28.8 24.2,30.2 26.6,30.2C28.5,30.2 29.4,28.9 29.4,27.8C29.4,26.4 28.2,25.4 26.9,25.4C25.5,25.4 24.7,26.3 24.7,27.3C24.7,28.3 25.4,28.9 26.2,28.8 M19.6,22.4H29.2"
+                android:strokeColor="#121316"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:strokeWidth="1.55" />
+        </group>
+    </group>
 </vector>

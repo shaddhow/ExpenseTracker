@@ -576,7 +576,7 @@ class DashboardFragment : Fragment() {
                         context = requireContext(),
                         iconRes = R.drawable.ic_camera,
                         title = "Allow camera access?",
-                        message = "ExpenseTracker uses the camera to scan items and receipts for quick logging.",
+                        message = "SpendSnap uses the camera to scan items and receipts for quick logging.",
                         onAllow = { snapCameraPermissionLauncher.launch(Manifest.permission.CAMERA) }
                     )
                 }

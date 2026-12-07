@@ -435,7 +435,7 @@ class AddExpenseActivity : AppCompatActivity() {
                             context = this,
                             iconRes = R.drawable.ic_camera,
                             title = "Allow camera access?",
-                            message = "ExpenseTracker uses the camera to scan items and receipts for quick logging.",
+                            message = "SpendSnap uses the camera to scan items and receipts for quick logging.",
                             onAllow = { snapCameraPermissionLauncher.launch(Manifest.permission.CAMERA) }
                         )
                     }
@@ -507,7 +507,7 @@ class AddExpenseActivity : AppCompatActivity() {
                     context = this,
                     iconRes = R.drawable.ic_mic,
                     title = "Allow microphone access?",
-                    message = "ExpenseTracker uses the microphone for Voice Log so you can speak expenses naturally.",
+                    message = "SpendSnap uses the microphone for Voice Log so you can speak expenses naturally.",
                     onAllow = { voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
                 )
             }

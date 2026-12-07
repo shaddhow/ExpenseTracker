@@ -765,7 +765,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="ExpenseTracker · BDT (৳)"
+            android:text="SpendSnap · BDT (৳)"
             android:textColor="@color/text_muted"
             android:textSize="12sp" />
 

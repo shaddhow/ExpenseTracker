@@ -227,7 +227,7 @@ class ProfileFragment : Fragment() {
                             context = requireContext(),
                             iconRes = R.drawable.ic_sms,
                             title = "Allow notification access?",
-                            message = "ExpenseTracker reads incoming bKash, Nagad, Rocket, Upay, and Bank alert notifications to auto-log transactions.",
+                            message = "SpendSnap reads incoming bKash, Nagad, Rocket, Upay, and Bank alert notifications to auto-log transactions.",
                             onAllow = {
                                 UserManager.setMfsAutoDetectEnabled(requireContext(), true)
                                 startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -362,7 +362,7 @@ class ProfileFragment : Fragment() {
                 context = requireContext(),
                 iconRes = R.drawable.ic_camera,
                 title = "Allow camera access?",
-                message = "ExpenseTracker uses the camera only to take your profile photo. Photos stay on this device.",
+                message = "SpendSnap uses the camera only to take your profile photo. Photos stay on this device.",
                 onAllow = {
                     requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }

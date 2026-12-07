@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ExpenseTracker</string>
+    <string name="app_name">SpendSnap</string>
     <string name="app_title">Expense Tracker</string>
     <string name="toggle_theme">Switch between light and dark mode</string>
     <string name="available_balance">Available Balance</string>
