@@ -145,10 +145,11 @@ class ProfileFragment : Fragment() {
         val tvProfileBudgetValue = view.findViewById<TextView>(R.id.tvProfileBudgetValue)
 
         fun styleSwitch(sw: SwitchMaterial, checked: Boolean) {
-            val thumbColor = ContextCompat.getColor(
-                requireContext(),
-                if (checked) R.color.on_lime else R.color.text_secondary
-            )
+            val thumbColor = if (checked) {
+                android.graphics.Color.WHITE
+            } else {
+                ContextCompat.getColor(requireContext(), R.color.text_secondary)
+            }
             val trackColor = ContextCompat.getColor(
                 requireContext(),
                 if (checked) R.color.lime else R.color.bg_chip

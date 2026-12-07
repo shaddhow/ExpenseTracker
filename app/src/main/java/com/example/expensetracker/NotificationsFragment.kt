@@ -116,14 +116,28 @@ class NotificationsFragment : Fragment() {
         val tvDailyAvg = view.findViewById<TextView>(R.id.tvMetricDailyAvg)
         val tvTopSpend = view.findViewById<TextView>(R.id.tvMetricTopSpend)
         val tvBudgetLeft = view.findViewById<TextView>(R.id.tvMetricBudgetLeft)
+        val tvBudgetSub = view.findViewById<TextView>(R.id.tvMetricBudgetSub)
+        val pbBudget = view.findViewById<ProgressBar>(R.id.pbAnalyticsBudget)
 
         val monthSpent = filterExpensesForPeriod(1).sumOf { it.amount }
-        val budgetLeft = UserManager.getMonthlyBudget(requireContext()) - monthSpent
+        val budget = UserManager.getMonthlyBudget(requireContext()).coerceAtLeast(1L)
+        val budgetLeft = budget - monthSpent
+        val usedPct = ((monthSpent * 100) / budget).toInt().coerceIn(0, 100)
+
+        tvBudgetSub.text = "${Format.taka(monthSpent)} / ${Format.taka(budget)} ›"
+        pbBudget.progress = usedPct
+        val barColor = when {
+            usedPct >= 100 -> R.color.expense
+            usedPct >= 80 -> R.color.warn
+            else -> R.color.lime
+        }
+        pbBudget.progressTintList = ColorStateList.valueOf(ContextCompat.getColor(requireContext(), barColor))
+
         if (budgetLeft < 0) {
             tvBudgetLeft.text = "Over ${Format.taka(kotlin.math.abs(budgetLeft))}"
             tvBudgetLeft.setTextColor(ContextCompat.getColor(requireContext(), R.color.expense))
         } else {
-            tvBudgetLeft.text = Format.taka(budgetLeft)
+            tvBudgetLeft.text = "${Format.taka(budgetLeft)} left"
             tvBudgetLeft.setTextColor(primaryColor)
         }
 

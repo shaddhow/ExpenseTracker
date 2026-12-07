@@ -148,6 +148,10 @@ class DashboardFragment : Fragment() {
         val expense = monthTx.filter { !it.isIncome }.sumOf { it.amount }
         val balance = income - expense
 
+        val budget = UserManager.getMonthlyBudget(requireContext()).coerceAtLeast(1L)
+        val usedPct = ((expense * 100) / budget).toInt()
+        view.findViewById<TextView>(R.id.tvHeroBudgetPill).text = "$usedPct% budget"
+
         val balanceText = if (balance < 0) "− ${Format.taka(abs(balance))}" else Format.taka(balance)
         view.findViewById<TextView>(R.id.tvTotalBalance).text = limeCurrency(balanceText)
         view.findViewById<TextView>(R.id.tvTotalIncome).text = Format.taka(income)
@@ -248,41 +252,54 @@ class DashboardFragment : Fragment() {
                         )
                     }
                 }
-                val barHeight = if (value == 0L) minBarHeight
-                else (maxHeight * value / maxValue).toInt().coerceAtLeast((16 * density).toInt())
 
-                val ratio = if (value > 0L) value / maxValue else 0f
-                val barDrawable = when {
-                    value == 0L -> R.drawable.bg_bar_inactive
-                    ratio > 0.75f -> R.drawable.bg_bar_high
-                    ratio >= 0.40f -> R.drawable.bg_bar_medium
-                    else -> R.drawable.bg_bar_active
-                }
-
-                val bar = View(requireContext()).apply {
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, barHeight).apply {
+                val trackFrame = android.widget.FrameLayout(requireContext()).apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxHeight.toInt()).apply {
                         marginStart = barGap
                         marginEnd = barGap
                     }
-                    setBackgroundResource(barDrawable)
-                    alpha = if (selectedBarIndex == null || isSelected) 1f else 0.65f
-                    contentDescription = "${labels[index]}: ${Format.taka(value)}"
+                    setBackgroundResource(R.drawable.bg_bar_track)
+                    alpha = if (selectedBarIndex == null || isSelected) 1f else 0.72f
                 }
-                column.addView(bar)
+
+                if (value > 0L) {
+                    val barHeight = (maxHeight * value / maxValue).toInt().coerceAtLeast((18 * density).toInt())
+                    val ratio = value / maxValue
+                    val barDrawable = when {
+                        ratio > 0.75f -> R.drawable.bg_bar_high
+                        ratio >= 0.40f -> R.drawable.bg_bar_medium
+                        else -> R.drawable.bg_bar_active
+                    }
+                    val bar = View(requireContext()).apply {
+                        layoutParams = android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            barHeight,
+                            Gravity.BOTTOM
+                        )
+                        setBackgroundResource(barDrawable)
+                    }
+                    trackFrame.addView(bar)
+                }
+                trackFrame.contentDescription = "${labels[index]}: ${Format.taka(value)}"
+                column.addView(trackFrame)
                 bars.addView(column)
 
                 days.addView(TextView(requireContext()).apply {
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginStart = (2 * density).toInt()
-                        marginEnd = (2 * density).toInt()
+                        marginStart = (3 * density).toInt()
+                        marginEnd = (3 * density).toInt()
                     }
                     gravity = Gravity.CENTER
                     text = labels[index]
                     textSize = 10.5f
-                    setPadding(0, (3 * density).toInt(), 0, (3 * density).toInt())
+                    setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
                     if (isSelected) {
-                        setBackgroundResource(R.drawable.bg_tab_inactive)
-                        setTextColor(ContextCompat.getColor(requireContext(), R.color.accent_text))
+                        val pillBg = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(ContextCompat.getColor(requireContext(), R.color.hero_start))
+                            cornerRadius = 999f * density
+                        }
+                        background = pillBg
+                        setTextColor(ContextCompat.getColor(requireContext(), R.color.hero_text))
                         setTypeface(typeface, android.graphics.Typeface.BOLD)
                     } else if (isToday) {
                         setTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))

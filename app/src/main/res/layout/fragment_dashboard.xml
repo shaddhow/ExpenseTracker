@@ -14,7 +14,7 @@
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
         android:paddingTop="10dp"
-        android:paddingBottom="108dp">
+        android:paddingBottom="136dp">
 
         <!-- Top bar: brand pill + theme toggle -->
         <LinearLayout
@@ -109,14 +109,34 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <TextView
-                android:id="@+id/tvBalanceLabel"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:alpha="0.72"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="@color/hero_text"
-                android:textSize="12sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvBalanceLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:alpha="0.75"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/hero_text"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvHeroBudgetPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_balance_chip"
+                    android:fontFamily="sans-serif-medium"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="4dp"
+                    android:text="23% budget"
+                    android:textColor="@color/hero_currency"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tvTotalBalance"
@@ -318,7 +338,7 @@
 
                 <TextView
                     style="@style/QuickActionLabel"
-                    android:text="AI Insight" />
+                    android:text="Insights" />
             </LinearLayout>
         </LinearLayout>
 

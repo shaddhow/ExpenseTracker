@@ -16,7 +16,7 @@
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
         android:paddingTop="20dp"
-        android:paddingBottom="116dp">
+        android:paddingBottom="136dp">
 
         <!-- Avatar with Camera Action -->
         <FrameLayout
