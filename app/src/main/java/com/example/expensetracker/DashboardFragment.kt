@@ -73,10 +73,6 @@ class DashboardFragment : Fragment() {
 
         bindQuickActions(view)
         applyPremiumShadows(view)
-        view.findViewById<View>(R.id.btnAiSnap).setOnClickListener {
-            HapticHelper.tap(it)
-            openAiSnapPicker()
-        }
         view.findViewById<View>(R.id.tvHeaderInsight).setOnClickListener {
             HapticHelper.tap(it)
             (activity as? MainActivity)?.openTab(2)
@@ -465,9 +461,9 @@ class DashboardFragment : Fragment() {
             HapticHelper.tap(it)
             startActivity(Intent(requireContext(), AddExpenseActivity::class.java))
         }
-        view.findViewById<View>(R.id.btnQuickHistory).setOnClickListener {
+        view.findViewById<View>(R.id.btnQuickAiScan).setOnClickListener {
             HapticHelper.tap(it)
-            openHistory()
+            openAiSnapPicker()
         }
         view.findViewById<View>(R.id.tvSeeAllRecent).setOnClickListener {
             HapticHelper.tap(it)
@@ -521,7 +517,7 @@ class DashboardFragment : Fragment() {
             R.id.cardHeroBalance,
             R.id.cardThisWeek,
             R.id.iconQuickAdd,
-            R.id.iconQuickHistory,
+            R.id.iconQuickAiScan,
             R.id.iconQuickBudget,
             R.id.iconQuickAi
         )

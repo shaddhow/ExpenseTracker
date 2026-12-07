@@ -52,34 +52,6 @@
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_weight="1" />
-
-            <LinearLayout
-                android:id="@+id/btnAiSnap"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:background="@drawable/bg_tab_inactive"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="12dp">
-
-                <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_camera"
-                    app:tint="@color/accent_text" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:fontFamily="sans-serif-black"
-                    android:text="AI Snap"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12.5sp" />
-            </LinearLayout>
         </LinearLayout>
 
         <!-- Greeting -->
@@ -332,19 +304,19 @@
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/btnQuickHistory"
+                android:id="@+id/btnQuickAiScan"
                 style="@style/QuickAction">
 
                 <ImageView
-                    android:id="@+id/iconQuickHistory"
+                    android:id="@+id/iconQuickAiScan"
                     style="@style/QuickActionIcon"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_nav_history"
+                    android:src="@drawable/ic_camera"
                     app:tint="@color/accent_text" />
 
                 <TextView
                     style="@style/QuickActionLabel"
-                    android:text="History" />
+                    android:text="AI Scan" />
             </LinearLayout>
 
             <LinearLayout
