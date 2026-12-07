@@ -66,7 +66,12 @@ class HistoryFragment : Fragment() {
             refreshList()
         }
 
-        chips.forEach { (chip, filter) -> chip.setOnClickListener { updateChips(filter) } }
+        chips.forEach { (chip, filter) ->
+            chip.setOnClickListener {
+                HapticHelper.tap(chip)
+                updateChips(filter)
+            }
+        }
 
         view.findViewById<EditText>(R.id.etSearch).addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit

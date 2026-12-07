@@ -176,7 +176,12 @@ class AddExpenseActivity : AppCompatActivity() {
             renderGrid()
         }
 
-        typeTabs.forEach { (tab, tabType) -> tab.setOnClickListener { updateTypeSelection(tabType) } }
+        typeTabs.forEach { (tab, tabType) ->
+            tab.setOnClickListener {
+                HapticHelper.tap(tab)
+                updateTypeSelection(tabType)
+            }
+        }
 
         fun selectCategory(category: Category) {
             selectedCategory = category
@@ -191,6 +196,7 @@ class AddExpenseActivity : AppCompatActivity() {
 
         categories.forEachIndexed { index, (tile, _, textPair) ->
             tile.setOnClickListener {
+                HapticHelper.tap(tile)
                 if (selectedType == "INCOME") {
                     selectedIncomeIndex = index
                     renderGrid()
@@ -289,6 +295,7 @@ class AddExpenseActivity : AppCompatActivity() {
         }
 
         btnSave.setOnClickListener {
+            HapticHelper.confirm(it)
             val amount = etBigAmount.text.toString().trim().toLongOrNull()
             if (amount == null || amount <= 0) {
                 etBigAmount.error = "Please enter a valid amount"

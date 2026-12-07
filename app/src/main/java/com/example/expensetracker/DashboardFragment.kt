@@ -231,6 +231,7 @@ class DashboardFragment : Fragment() {
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
+                        HapticHelper.tap(this)
                         selectedBarIndex = index
                         renderBars()
                         val dayStart = weekStartMs + index * dayMs
@@ -316,24 +317,34 @@ class DashboardFragment : Fragment() {
 
     private fun bindQuickActions(view: View) {
         view.findViewById<View>(R.id.chipIncome).setOnClickListener {
+            HapticHelper.tap(it)
             startActivity(
                 Intent(requireContext(), AddExpenseActivity::class.java)
                     .putExtra(AddExpenseActivity.EXTRA_INITIAL_TYPE, "INCOME")
             )
         }
         view.findViewById<View>(R.id.chipExpenses).setOnClickListener {
+            HapticHelper.tap(it)
             startActivity(
                 Intent(requireContext(), AddExpenseActivity::class.java)
                     .putExtra(AddExpenseActivity.EXTRA_INITIAL_TYPE, "EXPENSE")
             )
         }
         view.findViewById<View>(R.id.btnQuickAdd).setOnClickListener {
+            HapticHelper.tap(it)
             startActivity(Intent(requireContext(), AddExpenseActivity::class.java))
         }
-        view.findViewById<View>(R.id.btnQuickHistory).setOnClickListener { openHistory() }
-        view.findViewById<View>(R.id.tvSeeAllRecent).setOnClickListener { openHistory() }
+        view.findViewById<View>(R.id.btnQuickHistory).setOnClickListener {
+            HapticHelper.tap(it)
+            openHistory()
+        }
+        view.findViewById<View>(R.id.tvSeeAllRecent).setOnClickListener {
+            HapticHelper.tap(it)
+            openHistory()
+        }
 
         view.findViewById<View>(R.id.btnQuickBudget).setOnClickListener {
+            HapticHelper.tap(it)
             val budget = UserManager.getMonthlyBudget(requireContext())
             val spent = currentMonthExpenses()
             val pct = if (budget > 0) ((spent * 100) / budget).toInt() else 0
@@ -352,6 +363,7 @@ class DashboardFragment : Fragment() {
             }
         }
         view.findViewById<View>(R.id.btnQuickAi).setOnClickListener {
+            HapticHelper.tap(it)
             (activity as? MainActivity)?.openTab(2)
         }
     }

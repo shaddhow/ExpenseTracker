@@ -52,7 +52,7 @@ class CurvedBottomNavView @JvmOverloads constructor(
 
     private val barHeight = dp(72f)
     private val topSpace = dp(22f)
-    private val bottomSpace = dp(10f)
+    private val bottomSpace = dp(20f)
     private val cornerRadius = dp(36f)
     private val puckSize = dp(56f)
     private val puckRaise = dp(16f)
@@ -72,8 +72,8 @@ class CurvedBottomNavView @JvmOverloads constructor(
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         val isDark = UserManager.isDarkMode(context)
-        color = if (isDark) Color.argb(110, 0, 0, 0) else Color.argb(26, 15, 23, 42)
-        maskFilter = BlurMaskFilter(dp(14f), BlurMaskFilter.Blur.NORMAL)
+        color = if (isDark) Color.argb(100, 0, 0, 0) else Color.argb(22, 15, 23, 42)
+        maskFilter = BlurMaskFilter(dp(12f), BlurMaskFilter.Blur.NORMAL)
     }
     private val limeColor = ContextCompat.getColor(context, R.color.lime)
     private val haloRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -112,7 +112,7 @@ class CurvedBottomNavView @JvmOverloads constructor(
                 isFocusable = true
                 background = null
                 setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    HapticHelper.tap(this)
                     onTabClicked(index)
                 }
             }

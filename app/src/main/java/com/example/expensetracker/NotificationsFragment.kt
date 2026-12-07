@@ -36,12 +36,14 @@ class NotificationsFragment : Fragment() {
 
         tabs.forEach { (tab, index) ->
             tab.setOnClickListener {
+                HapticHelper.tap(tab)
                 selectedPeriod = index
                 renderPeriod(view)
             }
         }
 
         view.findViewById<View>(R.id.cardBudgetLeft).setOnClickListener {
+            HapticHelper.tap(it)
             val current = UserManager.getMonthlyBudget(requireContext())
             AppDialogs.showBudgetDialog(requireContext(), current) { newBudget ->
                 UserManager.saveMonthlyBudget(requireContext(), newBudget)

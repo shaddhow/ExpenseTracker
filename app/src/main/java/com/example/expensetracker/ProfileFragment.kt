@@ -141,6 +141,7 @@ class ProfileFragment : Fragment() {
         val rowProfileNameHeader = view.findViewById<View>(R.id.rowProfileNameHeader)
         val switchThemeMode = view.findViewById<SwitchMaterial>(R.id.switchThemeMode)
         val switchDailyReminder = view.findViewById<SwitchMaterial>(R.id.switchDailyReminder)
+        val switchHaptic = view.findViewById<SwitchMaterial>(R.id.switchHaptic)
         val rowMonthlyBudget = view.findViewById<View>(R.id.rowMonthlyBudget)
         val tvProfileBudgetValue = view.findViewById<TextView>(R.id.tvProfileBudgetValue)
 
@@ -163,6 +164,7 @@ class ProfileFragment : Fragment() {
         switchThemeMode.isChecked = isDark
         styleSwitch(switchThemeMode, isDark)
         switchThemeMode.setOnCheckedChangeListener { _, checked ->
+            HapticHelper.tap(switchThemeMode)
             styleSwitch(switchThemeMode, checked)
             UserManager.setDarkMode(requireContext(), checked)
         }
@@ -172,6 +174,7 @@ class ProfileFragment : Fragment() {
         switchDailyReminder.isChecked = reminderOn
         styleSwitch(switchDailyReminder, reminderOn)
         switchDailyReminder.setOnCheckedChangeListener { _, checked ->
+            HapticHelper.tap(switchDailyReminder)
             styleSwitch(switchDailyReminder, checked)
             UserManager.setDailyReminderEnabled(requireContext(), checked)
             if (checked) {
@@ -180,6 +183,21 @@ class ProfileFragment : Fragment() {
             } else {
                 NotificationHelper.cancelDailyReminder(requireContext())
                 AppFeedback.show(requireActivity(), "Daily reminder turned off")
+            }
+        }
+
+        // Haptic feedback switch
+        val hapticOn = UserManager.isHapticEnabled(requireContext())
+        switchHaptic.isChecked = hapticOn
+        styleSwitch(switchHaptic, hapticOn)
+        switchHaptic.setOnCheckedChangeListener { _, checked ->
+            styleSwitch(switchHaptic, checked)
+            UserManager.setHapticEnabled(requireContext(), checked)
+            if (checked) {
+                HapticHelper.tap(switchHaptic)
+                AppFeedback.show(requireActivity(), "Haptic feedback enabled", AppFeedback.Tone.SUCCESS)
+            } else {
+                AppFeedback.show(requireActivity(), "Haptic feedback turned off")
             }
         }
 
