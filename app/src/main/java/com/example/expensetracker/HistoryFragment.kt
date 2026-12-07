@@ -23,6 +23,7 @@ class HistoryFragment : Fragment() {
     private var activeFilter = Filter.ALL
     private var query = ""
     private var allTransactions: List<Transaction> = emptyList()
+    private val expandedDays = mutableSetOf("Today")
     private lateinit var adapter: TransactionAdapter
     private lateinit var rvHistory: RecyclerView
     private lateinit var tvEmpty: TextView
@@ -44,7 +45,13 @@ class HistoryFragment : Fragment() {
         adapter = TransactionAdapter(
             showDay = false,
             onClick = { tx -> showTransactionActions(tx) },
-            onLongClick = { tx -> confirmDelete(tx) }
+            onLongClick = { tx -> confirmDelete(tx) },
+            onHeaderClick = { day ->
+                if (!expandedDays.add(day)) {
+                    expandedDays.remove(day)
+                }
+                refreshList()
+            }
         )
         rvHistory.layoutManager = LinearLayoutManager(requireContext())
         rvHistory.adapter = adapter
@@ -167,15 +174,35 @@ class HistoryFragment : Fragment() {
         rvHistory.visibility = View.VISIBLE
         tvEmpty.visibility = View.GONE
 
-        val grouped = ArrayList<TransactionListItem>()
-        var lastDay = ""
+        val byDay = LinkedHashMap<String, MutableList<Transaction>>()
         filtered.forEach { tx ->
             val day = Format.dayLabel(tx.timeMillis)
-            if (day != lastDay) {
-                grouped.add(TransactionListItem.Header(day))
-                lastDay = day
+            byDay.getOrPut(day) { ArrayList() }.add(tx)
+        }
+
+        val isSearching = query.isNotEmpty()
+        val grouped = ArrayList<TransactionListItem>()
+        for ((day, dayList) in byDay) {
+            val isExpanded = isSearching || day in expandedDays
+            val expenseSum = dayList.filter { !it.isIncome }.sumOf { it.amount }
+            val incomeSum = dayList.filter { it.isIncome }.sumOf { it.amount }
+            val countLabel = if (dayList.size == 1) "1 entry" else "${dayList.size} entries"
+            val totalLabel = when {
+                expenseSum > 0L && incomeSum == 0L -> " · − ${Format.taka(expenseSum)}"
+                incomeSum > 0L && expenseSum == 0L -> " · + ${Format.taka(incomeSum)}"
+                expenseSum > 0L -> " · − ${Format.taka(expenseSum)}"
+                else -> ""
             }
-            grouped.add(TransactionListItem.Row(tx))
+            grouped.add(
+                TransactionListItem.Header(
+                    text = day,
+                    summary = "$countLabel$totalLabel",
+                    expanded = isExpanded
+                )
+            )
+            if (isExpanded) {
+                dayList.forEach { grouped.add(TransactionListItem.Row(it)) }
+            }
         }
         adapter.submitList(grouped)
     }
