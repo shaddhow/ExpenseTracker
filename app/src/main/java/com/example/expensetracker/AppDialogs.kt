@@ -593,4 +593,128 @@ object AppDialogs {
 
         sheet.show()
     }
+
+    fun showSnapAnalyzingDialog(context: Context, bitmap: android.graphics.Bitmap): Dialog {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_snap_analyzing, null)
+        val thumb = view.findViewById<ImageView>(R.id.ivSnapAnalyzingThumb)
+        thumb.clipToOutline = true
+        thumb.setImageBitmap(bitmap)
+        val dialog = createStyledDialog(context, view)
+        dialog.setCancelable(false)
+        dialog.show()
+        return dialog
+    }
+
+    fun showSnapQuickLogSheet(
+        context: Context,
+        bitmap: android.graphics.Bitmap,
+        result: SmartSnapAnalyzer.SnapResult,
+        onSave: (title: String, category: Category, amount: Long) -> Unit,
+        onOpenFullForm: (title: String, category: Category, amount: Long?) -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_snap_quick_log, null)
+        val sheet = createEdgeToEdgeSheet(context, view)
+
+        val ivThumb = view.findViewById<ImageView>(R.id.ivSnapThumb)
+        val tvBadge = view.findViewById<TextView>(R.id.tvSnapBadge)
+        val etTitle = view.findViewById<EditText>(R.id.etSnapTitle)
+        val etAmount = view.findViewById<EditText>(R.id.etSnapAmount)
+        val catContainer = view.findViewById<LinearLayout>(R.id.snapCategoryContainer)
+        val btnFullForm = view.findViewById<TextView>(R.id.btnSnapFullForm)
+        val btnSave = view.findViewById<TextView>(R.id.btnSnapSave)
+
+        ivThumb.clipToOutline = true
+        ivThumb.setImageBitmap(bitmap)
+
+        var selectedCategory = result.category
+        tvBadge.text = if (result.usedCloudAi) {
+            "AI Detected · ${selectedCategory.label}"
+        } else {
+            "Smart Scan · ${selectedCategory.label}"
+        }
+
+        etTitle.setText(result.title)
+        etTitle.setSelection(result.title.length)
+        if (result.amount != null && result.amount > 0L) {
+            val amtText = result.amount.toString()
+            etAmount.setText(amtText)
+            etAmount.setSelection(amtText.length)
+        }
+
+        val expenseCategories = listOf(
+            Category.FOOD, Category.TRANSPORT, Category.SHOPPING,
+            Category.BILLS, Category.LEISURE, Category.EDUCATION,
+            Category.HEALTH, Category.OTHER
+        )
+        val density = context.resources.displayMetrics.density
+        val onLime = ContextCompat.getColor(context, R.color.on_lime)
+        val textPrimary = ContextCompat.getColor(context, R.color.text_primary)
+        val chipViews = mutableListOf<Pair<TextView, Category>>()
+
+        fun refreshCategoryChips() {
+            chipViews.forEach { (chip, cat) ->
+                val active = cat == selectedCategory
+                chip.setBackgroundResource(if (active) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
+                chip.setTextColor(if (active) onLime else textPrimary)
+            }
+            tvBadge.text = if (result.usedCloudAi) {
+                "AI Detected · ${selectedCategory.label}"
+            } else {
+                "Smart Scan · ${selectedCategory.label}"
+            }
+        }
+
+        expenseCategories.forEach { cat ->
+            val chip = TextView(context).apply {
+                text = cat.label
+                textSize = 12.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setPadding(
+                    (14 * density).toInt(),
+                    (8 * density).toInt(),
+                    (14 * density).toInt(),
+                    (8 * density).toInt()
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginEnd = (8 * density).toInt()
+                }
+                setOnClickListener {
+                    HapticHelper.tap(this)
+                    selectedCategory = cat
+                    refreshCategoryChips()
+                }
+            }
+            chipViews.add(chip to cat)
+            catContainer.addView(chip)
+        }
+        refreshCategoryChips()
+
+        btnFullForm.setOnClickListener {
+            HapticHelper.tap(it)
+            val title = etTitle.text.toString().trim().ifEmpty { selectedCategory.label }
+            val amt = etAmount.text.toString().trim().toLongOrNull()
+            sheet.dismiss()
+            onOpenFullForm(title, selectedCategory, amt)
+        }
+
+        btnSave.setOnClickListener {
+            val title = etTitle.text.toString().trim().ifEmpty { selectedCategory.label }
+            val amount = etAmount.text.toString().trim().toLongOrNull()
+            if (amount == null || amount <= 0L) {
+                etAmount.error = "Enter valid amount"
+                etAmount.requestFocus()
+                return@setOnClickListener
+            }
+            HapticHelper.confirm(it)
+            sheet.dismiss()
+            onSave(title, selectedCategory, amount)
+        }
+
+        sheet.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        sheet.show()
+        etAmount.requestFocus()
+    }
 }

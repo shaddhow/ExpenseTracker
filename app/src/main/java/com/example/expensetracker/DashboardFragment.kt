@@ -1,7 +1,12 @@
 package com.example.expensetracker
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
@@ -13,6 +18,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -23,6 +29,35 @@ import kotlin.math.abs
 class DashboardFragment : Fragment() {
 
     private lateinit var recentAdapter: TransactionAdapter
+
+    private val snapCameraLauncher = registerForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap: Bitmap? ->
+        if (bitmap != null && isAdded) handleSnapBitmap(bitmap)
+    }
+
+    private val snapGalleryLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null && isAdded) {
+            val bitmap = decodeUriBitmap(uri)
+            if (bitmap != null) {
+                handleSnapBitmap(bitmap)
+            } else {
+                AppFeedback.show(requireActivity(), "Could not read selected image", AppFeedback.Tone.ERROR)
+            }
+        }
+    }
+
+    private val snapCameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && isAdded) {
+            snapCameraLauncher.launch(null)
+        } else if (isAdded) {
+            AppFeedback.show(requireActivity(), "Camera permission denied", AppFeedback.Tone.ERROR)
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -38,6 +73,10 @@ class DashboardFragment : Fragment() {
 
         bindQuickActions(view)
         applyPremiumShadows(view)
+        view.findViewById<View>(R.id.btnAiSnap).setOnClickListener {
+            HapticHelper.tap(it)
+            openAiSnapPicker()
+        }
         view.findViewById<View>(R.id.tvHeaderInsight).setOnClickListener {
             HapticHelper.tap(it)
             (activity as? MainActivity)?.openTab(2)
@@ -510,6 +549,86 @@ class DashboardFragment : Fragment() {
             list.visibility = View.VISIBLE
             empty.visibility = View.GONE
             recentAdapter.submitList(all.take(3).map { TransactionListItem.Row(it) })
+        }
+    }
+
+    // ---- AI Snap & Log --------------------------------------------------------------------
+
+    private fun openAiSnapPicker() {
+        AppDialogs.showPhotoOptionsSheet(
+            context = requireContext(),
+            hasPhoto = false,
+            onTakePhoto = {
+                val granted = ContextCompat.checkSelfPermission(
+                    requireContext(),
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    snapCameraLauncher.launch(null)
+                } else {
+                    AppDialogs.showPermissionDialog(
+                        context = requireContext(),
+                        iconRes = R.drawable.ic_camera,
+                        title = "Allow camera access?",
+                        message = "ExpenseTracker uses the camera to scan items and receipts for quick logging.",
+                        onAllow = { snapCameraPermissionLauncher.launch(Manifest.permission.CAMERA) }
+                    )
+                }
+            },
+            onChooseGallery = { snapGalleryLauncher.launch("image/*") },
+            onRemovePhoto = {}
+        )
+    }
+
+    private fun decodeUriBitmap(uri: Uri): Bitmap? {
+        return try {
+            requireContext().contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun handleSnapBitmap(bitmap: Bitmap) {
+        val loadingDialog = AppDialogs.showSnapAnalyzingDialog(requireContext(), bitmap)
+        SmartSnapAnalyzer.analyze(bitmap) { result ->
+            if (!isAdded) {
+                loadingDialog.dismiss()
+                return@analyze
+            }
+            loadingDialog.dismiss()
+            AppDialogs.showSnapQuickLogSheet(
+                context = requireContext(),
+                bitmap = bitmap,
+                result = result,
+                onSave = { title, category, amount ->
+                    TransactionRepository.add(
+                        context = requireContext(),
+                        title = title,
+                        category = category,
+                        amount = amount,
+                        isIncome = false,
+                        timeMillis = System.currentTimeMillis()
+                    )
+                    NotificationHelper.checkAndNotifyBudget(requireContext())
+                    view?.let { refreshData(it) }
+                    AppFeedback.show(
+                        requireActivity(),
+                        "Saved ${Format.taka(amount)}",
+                        AppFeedback.Tone.SUCCESS
+                    )
+                },
+                onOpenFullForm = { title, category, amount ->
+                    val intent = Intent(requireContext(), AddExpenseActivity::class.java)
+                        .putExtra(AddExpenseActivity.EXTRA_PREFILL_TITLE, title)
+                        .putExtra(AddExpenseActivity.EXTRA_PREFILL_CATEGORY, category.name)
+                    if (amount != null && amount > 0L) {
+                        intent.putExtra(AddExpenseActivity.EXTRA_PREFILL_AMOUNT, amount)
+                    }
+                    startActivity(intent)
+                }
+            )
         }
     }
 }
