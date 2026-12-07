@@ -510,7 +510,7 @@ object AppDialogs {
                     return
                 }
 
-                tvStatus.text = "Searching more icons for \"$query\"..."
+                tvStatus.text = "Searching & generating icons for \"$query\"..."
                 tvStatus.visibility = View.VISIBLE
 
                 val r = Runnable {
