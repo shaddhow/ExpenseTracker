@@ -717,4 +717,139 @@ object AppDialogs {
         sheet.show()
         etAmount.requestFocus()
     }
+
+    fun showVoiceReviewSheet(
+        context: Context,
+        transcript: String,
+        items: List<SmartVoiceParser.VoiceItem>,
+        onSaveAll: (List<SmartVoiceParser.VoiceItem>) -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_voice_review_sheet, null)
+        val sheet = createEdgeToEdgeSheet(context, view)
+
+        view.findViewById<TextView>(R.id.tvVoiceTranscript).text = "\"$transcript\""
+        val container = view.findViewById<LinearLayout>(R.id.voiceItemsContainer)
+        val btnSaveAll = view.findViewById<TextView>(R.id.btnVoiceSaveAll)
+        val remaining = items.toMutableList()
+        val density = context.resources.displayMetrics.density
+
+        fun renderItems() {
+            container.removeAllViews()
+            btnSaveAll.text = if (remaining.size == 1) "Save 1 Item" else "Save All (${remaining.size})"
+            remaining.forEachIndexed { idx, item ->
+                val row = LinearLayout(context).apply {
+                    setBackgroundResource(R.drawable.bg_tab_inactive)
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding((12 * density).toInt(), (10 * density).toInt(), (12 * density).toInt(), (10 * density).toInt())
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (8 * density).toInt() }
+                }
+                val infoCol = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                val tvTitle = TextView(context).apply {
+                    text = item.title
+                    textSize = 14f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(ContextCompat.getColor(context, R.color.text_primary))
+                }
+                val tvSub = TextView(context).apply {
+                    val kind = if (item.isIncome) "Income" else item.category.label
+                    text = "$kind · ${Format.taka(item.amount)}"
+                    textSize = 12f
+                    setTextColor(
+                        ContextCompat.getColor(
+                            context,
+                            if (item.isIncome) R.color.income else R.color.text_secondary
+                        )
+                    )
+                }
+                infoCol.addView(tvTitle)
+                infoCol.addView(tvSub)
+
+                val btnRemove = TextView(context).apply {
+                    text = "×"
+                    textSize = 18f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(ContextCompat.getColor(context, R.color.expense))
+                    setPadding((10 * density).toInt(), (4 * density).toInt(), (6 * density).toInt(), (4 * density).toInt())
+                    setOnClickListener {
+                        HapticHelper.tap(this)
+                        remaining.removeAt(idx)
+                        if (remaining.isEmpty()) sheet.dismiss() else renderItems()
+                    }
+                }
+
+                row.addView(infoCol)
+                row.addView(btnRemove)
+                container.addView(row)
+            }
+        }
+        renderItems()
+
+        btnSaveAll.setOnClickListener {
+            if (remaining.isEmpty()) return@setOnClickListener
+            HapticHelper.confirm(it)
+            sheet.dismiss()
+            onSaveAll(remaining.toList())
+        }
+
+        sheet.show()
+    }
+
+    fun showPasteSmsSheet(
+        context: Context,
+        initialSms: String? = null,
+        onAutoFill: (MfsTransactionParser.ParsedMfsTx, includeFee: Boolean) -> Unit,
+        onSave: (MfsTransactionParser.ParsedMfsTx, includeFee: Boolean) -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_paste_sms, null)
+        val sheet = createEdgeToEdgeSheet(context, view)
+
+        val etSms = view.findViewById<EditText>(R.id.etSmsInput)
+        val cbFee = view.findViewById<android.widget.CheckBox>(R.id.cbIncludeFee)
+        val btnFill = view.findViewById<TextView>(R.id.btnSmsFillForm)
+        val btnSave = view.findViewById<TextView>(R.id.btnSmsParseSave)
+
+        if (!initialSms.isNullOrBlank()) {
+            etSms.setText(initialSms)
+            etSms.setSelection(initialSms.length)
+        }
+
+        fun parseAndHandle(isSave: Boolean) {
+            val raw = etSms.text.toString().trim()
+            if (raw.isEmpty()) {
+                etSms.error = "Paste a transaction SMS first"
+                etSms.requestFocus()
+                return
+            }
+            btnFill.isEnabled = false
+            btnSave.isEnabled = false
+            btnSave.text = "Parsing..."
+            MfsTransactionParser.parseAsync(raw, allowAiFallback = true) { parsed ->
+                if (!sheet.isShowing) return@parseAsync
+                btnFill.isEnabled = true
+                btnSave.isEnabled = true
+                btnSave.text = "Parse & Save"
+                if (parsed == null) {
+                    etSms.error = "Could not detect a valid transaction"
+                    return@parseAsync
+                }
+                HapticHelper.confirm(if (isSave) btnSave else btnFill)
+                sheet.dismiss()
+                if (isSave) onSave(parsed, cbFee.isChecked) else onAutoFill(parsed, cbFee.isChecked)
+            }
+        }
+
+        btnFill.setOnClickListener { parseAndHandle(isSave = false) }
+        btnSave.setOnClickListener { parseAndHandle(isSave = true) }
+
+        sheet.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        sheet.show()
+        etSms.requestFocus()
+    }
 }

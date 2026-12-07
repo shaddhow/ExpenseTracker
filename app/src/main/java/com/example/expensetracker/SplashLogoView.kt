@@ -4,23 +4,24 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PathMeasure
 import android.graphics.RectF
-import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import androidx.core.graphics.PathParser
 
 /**
- * Custom animated logo view matching ExpenseTracker_Splash (1).html:
- * - Rounded obsidian tile (#121316)
- * - 4 bars forming the stylized "E" (white + middle lime bar) growing in sequence
- * - Lime coin dot dropping with bounce
- * - Diagonal shine sweep across the tile
+ * Animated SpendSnap logo view matching the Light & Dark SpendSnap splash spec:
+ * 1) Rounded tile scale-in (Obsidian in light mode, Lime in dark mode)
+ * 2) 4 viewfinder corner brackets stroke draw-in
+ * 3) Center coin pop-in (Lime in light mode, Obsidian in dark mode)
+ * 4) Taka (৳) glyph stroke draw-in
+ * 5) Camera snap flash overlay
  */
 class SplashLogoView @JvmOverloads constructor(
     context: Context,
@@ -28,156 +29,199 @@ class SplashLogoView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
+    private val isDark = UserManager.isDarkMode(context)
+
+    private val tileColor = if (isDark) 0xFFA3E635.toInt() else 0xFF121316.toInt()
+    private val bracketColor = if (isDark) 0xFF121316.toInt() else 0xFFF8FAFC.toInt()
+    private val coinColor = if (isDark) 0xFF121316.toInt() else 0xFFA3E635.toInt()
+    private val glyphColor = if (isDark) 0xFFA3E635.toInt() else 0xFF121316.toInt()
+
     private val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#121316")
+        color = tileColor
+        style = Paint.Style.FILL
     }
-    private val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F8FAFC")
+    private val flashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.FILL
+        alpha = 0
     }
-    private val limePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#A3E635")
+    private val bracketPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = bracketColor
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
-    private val shinePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val shineMatrix = Matrix()
+    private val coinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = coinColor
+        style = Paint.Style.FILL
+    }
+    private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = glyphColor
+        style = Paint.Style.STROKE
+        strokeWidth = 1.55f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
 
-    private val tileRect = RectF()
-    private val clipPath = Path()
-    private val barRect = RectF()
+    private val tileRect = RectF(0f, 0f, 48f, 48f)
 
-    private var vProgress = 0f
-    private var h1Progress = 0f
-    private var h2Progress = 0f
-    private var h3Progress = 0f
-    private var coinProgress = 0f
-    private var shineProgress = -1f
+    private val bracketPaths = listOf(
+        PathParser.createPathFromPathData("M10,17v-5a2,2 0,0 1,2 -2h5"),
+        PathParser.createPathFromPathData("M31,10h5a2,2 0,0 1,2 2v5"),
+        PathParser.createPathFromPathData("M38,31v5a2,2 0,0 1,-2 2h-5"),
+        PathParser.createPathFromPathData("M17,38h-5a2,2 0,0 1,-2 -2v-5")
+    )
+    private val bracketMeasures = bracketPaths.map { PathMeasure(it, false) }
+    private val bracketSegment = Path()
+
+    private val glyphPaths = run {
+        val m = Matrix().apply {
+            postTranslate(-24.45f, -24.05f)
+            postScale(1.12f, 1.12f)
+            postTranslate(24f, 24f)
+        }
+        listOf(
+            PathParser.createPathFromPathData(
+                "M19.5,20.3C19.5,18.7 20.4,17.9 21.5,17.9C22.1,17.9 22.5,18.5 22.5,19.5V26C22.5,28.8 24.2,30.2 26.6,30.2C28.5,30.2 29.4,28.9 29.4,27.8C29.4,26.4 28.2,25.4 26.9,25.4C25.5,25.4 24.7,26.3 24.7,27.3C24.7,28.3 25.4,28.9 26.2,28.8"
+            ).apply { transform(m) },
+            PathParser.createPathFromPathData("M19.6,22.4H29.2").apply { transform(m) }
+        )
+    }
+    private val glyphMeasures = glyphPaths.map { PathMeasure(it, false) }
+    private val glyphSegment = Path()
+
+    private var tileScale = 0.72f
+    private var tileAlpha = 0f
+    private var bracketProgress = 0f
+    private var coinScale = 0f
+    private var glyphProgress = 0f
+    private var flashAlpha = 0f
 
     private val animators = mutableListOf<ValueAnimator>()
 
     fun startAnimation() {
         cancelAnimation()
-        vProgress = 0f
-        h1Progress = 0f
-        h2Progress = 0f
-        h3Progress = 0f
-        coinProgress = 0f
-        shineProgress = -1f
+        tileScale = 0.72f
+        tileAlpha = 0f
+        bracketProgress = 0f
+        coinScale = 0f
+        glyphProgress = 0f
+        flashAlpha = 0f
 
-        // Tile pop-in
-        scaleX = 0.72f
-        scaleY = 0.72f
-        alpha = 0f
-        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(750L)
-            .setInterpolator(DecelerateInterpolator(2f)).start()
+        animators += ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 800L
+            interpolator = DecelerateInterpolator(2.2f)
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                tileScale = 0.72f + 0.28f * t
+                tileAlpha = t
+                invalidate()
+            }
+            start()
+        }
 
-        val ease = DecelerateInterpolator(2.2f)
         animators += ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = 420L; duration = 500L; interpolator = ease
-            addUpdateListener { vProgress = it.animatedValue as Float; invalidate() }
+            startDelay = 450L
+            duration = 600L
+            interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener {
+                bracketProgress = it.animatedValue as Float
+                invalidate()
+            }
             start()
         }
+
         animators += ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = 520L; duration = 500L; interpolator = ease
-            addUpdateListener { h1Progress = it.animatedValue as Float; invalidate() }
+            startDelay = 950L
+            duration = 550L
+            interpolator = OvershootInterpolator(1.7f)
+            addUpdateListener {
+                coinScale = it.animatedValue as Float
+                invalidate()
+            }
             start()
         }
+
         animators += ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = 660L; duration = 500L; interpolator = ease
-            addUpdateListener { h2Progress = it.animatedValue as Float; invalidate() }
+            startDelay = 1300L
+            duration = 700L
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener {
+                glyphProgress = it.animatedValue as Float
+                invalidate()
+            }
             start()
         }
+
         animators += ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = 800L; duration = 500L; interpolator = ease
-            addUpdateListener { h3Progress = it.animatedValue as Float; invalidate() }
-            start()
-        }
-        animators += ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = 1100L; duration = 580L; interpolator = OvershootInterpolator(2.4f)
-            addUpdateListener { coinProgress = it.animatedValue as Float; invalidate() }
-            start()
-        }
-        animators += ValueAnimator.ofFloat(-0.5f, 1.5f).apply {
-            startDelay = 1600L; duration = 950L; interpolator = DecelerateInterpolator(1.2f)
-            addUpdateListener { shineProgress = it.animatedValue as Float; invalidate() }
+            startDelay = 2000L
+            duration = 550L
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                flashAlpha = if (t < 0.3f) (t / 0.3f) * 0.55f else ((1f - t) / 0.7f) * 0.55f
+                invalidate()
+            }
             start()
         }
     }
 
     fun cancelAnimation() {
-        animate().cancel()
         animators.forEach { it.cancel() }
         animators.clear()
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        if (w <= 0 || h <= 0) return
-        val s = w.toFloat()
-        val r = s * (14f / 48f)
-        tileRect.set(0f, 0f, s, h.toFloat())
-        clipPath.reset()
-        clipPath.addRoundRect(tileRect, r, r, Path.Direction.CW)
-
-        shinePaint.shader = LinearGradient(
-            0f, 0f, s * 0.45f, s * 0.16f,
-            intArrayOf(Color.TRANSPARENT, Color.argb(96, 255, 255, 255), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.5f, 1f),
-            Shader.TileMode.CLAMP
-        )
-    }
-
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val u = width / 48f
-        if (u <= 0f) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
 
-        canvas.save()
-        canvas.clipPath(clipPath)
+        val saveRoot = canvas.save()
+        canvas.scale(tileScale, tileScale, w / 2f, h / 2f)
+        canvas.scale(w / 48f, h / 48f)
 
-        // Background tile
-        canvas.drawRect(tileRect, tilePaint)
+        // 1. Tile
+        tilePaint.alpha = (tileAlpha * 255).toInt().coerceIn(0, 255)
+        canvas.drawRoundRect(tileRect, 14f, 14f, tilePaint)
 
-        val rx = 2.5f * u
-
-        // Vertical bar (13, 13, 5, 22)
-        if (vProgress > 0f) {
-            barRect.set(13f * u, 13f * u, 18f * u, (13f + 22f * vProgress) * u)
-            canvas.drawRoundRect(barRect, rx, rx, whitePaint)
+        // 2. Viewfinder brackets
+        if (bracketProgress > 0f) {
+            bracketMeasures.forEach { pm ->
+                bracketSegment.reset()
+                pm.getSegment(0f, pm.length * bracketProgress, bracketSegment, true)
+                canvas.drawPath(bracketSegment, bracketPaint)
+            }
         }
 
-        // Top horizontal bar (13, 13, 22, 5)
-        if (h1Progress > 0f) {
-            barRect.set(13f * u, 13f * u, (13f + 22f * h1Progress) * u, 18f * u)
-            canvas.drawRoundRect(barRect, rx, rx, whitePaint)
+        // 3. Center coin
+        if (coinScale > 0f) {
+            val saveCoin = canvas.save()
+            canvas.scale(coinScale, coinScale, 24f, 24f)
+            canvas.drawCircle(24f, 24f, 9f, coinPaint)
+            canvas.restoreToCount(saveCoin)
         }
 
-        // Middle lime bar (13, 21.5, 16, 5)
-        if (h2Progress > 0f) {
-            barRect.set(13f * u, 21.5f * u, (13f + 16f * h2Progress) * u, 26.5f * u)
-            canvas.drawRoundRect(barRect, rx, rx, limePaint)
+        // 4. Taka glyph
+        if (glyphProgress > 0f) {
+            glyphMeasures.forEach { pm ->
+                glyphSegment.reset()
+                pm.getSegment(0f, pm.length * glyphProgress, glyphSegment, true)
+                canvas.drawPath(glyphSegment, glyphPaint)
+            }
         }
 
-        // Bottom horizontal bar (13, 30, 22, 5)
-        if (h3Progress > 0f) {
-            barRect.set(13f * u, 30f * u, (13f + 22f * h3Progress) * u, 35f * u)
-            canvas.drawRoundRect(barRect, rx, rx, whitePaint)
+        // 5. Camera snap flash
+        if (flashAlpha > 0.01f) {
+            flashPaint.alpha = (flashAlpha * 255).toInt().coerceIn(0, 255)
+            canvas.drawRoundRect(tileRect, 14f, 14f, flashPaint)
         }
 
-        // Dropping lime coin (cx=34, cy=24, r=3)
-        if (coinProgress > 0f) {
-            val scale = coinProgress.coerceAtLeast(0f)
-            val offsetY = (1f - coinProgress) * (-16f * u)
-            limePaint.alpha = (coinProgress.coerceIn(0f, 1f) * 255).toInt()
-            canvas.drawCircle(34f * u, 24f * u + offsetY, 3f * u * scale, limePaint)
-            limePaint.alpha = 255
-        }
+        canvas.restoreToCount(saveRoot)
+    }
 
-        // Diagonal shine sweep
-        if (shineProgress > -0.5f && shineProgress < 1.5f) {
-            shineMatrix.setTranslate(shineProgress * width, 0f)
-            shinePaint.shader?.setLocalMatrix(shineMatrix)
-            canvas.drawRect(tileRect, shinePaint)
-        }
-
-        canvas.restore()
+    override fun onDetachedFromWindow() {
+        cancelAnimation()
+        super.onDetachedFromWindow()
     }
 }

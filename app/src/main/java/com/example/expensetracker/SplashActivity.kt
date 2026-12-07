@@ -56,17 +56,23 @@ class SplashActivity : AppCompatActivity() {
         animateRing(findViewById(R.id.ring1), 1150L)
         animateRing(findViewById(R.id.ring2), 1650L)
 
-        // Staggered letter-by-letter "ExpenseTracker"
+        // Staggered letter-by-letter "SpendSnap" (dual-tone)
         val titleContainer = findViewById<LinearLayout>(R.id.titleContainer)
         val density = resources.displayMetrics.density
         val titleColor = ContextCompat.getColor(this, R.color.text_primary)
-        "ExpenseTracker".forEachIndexed { index, ch ->
+        val snapColor = ContextCompat.getColor(this, R.color.accent_text)
+        val appTitle = getString(R.string.app_name)
+        appTitle.forEachIndexed { index, ch ->
+            val isSnapPart = index >= 5
             val letter = TextView(this).apply {
                 text = ch.toString()
-                textSize = 28f
-                letterSpacing = -0.02f
-                typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL)
-                setTextColor(titleColor)
+                textSize = 30f
+                letterSpacing = -0.025f
+                typeface = android.graphics.Typeface.create(
+                    if (isSnapPart) "sans-serif-medium" else "sans-serif-black",
+                    android.graphics.Typeface.NORMAL
+                )
+                setTextColor(if (isSnapPart) snapColor else titleColor)
                 alpha = 0f
                 translationY = 14f * density
             }
@@ -74,8 +80,8 @@ class SplashActivity : AppCompatActivity() {
             letter.animate()
                 .alpha(1f)
                 .translationY(0f)
-                .setStartDelay(900L + index * 42L)
-                .setDuration(520L)
+                .setStartDelay(1100L + index * 50L)
+                .setDuration(550L)
                 .setInterpolator(DecelerateInterpolator(2f))
                 .start()
         }

@@ -1,6 +1,6 @@
-# ExpenseTracker
+# SpendSnap
 
-A modern Android personal expense & income tracker built with Kotlin, SQLite, Firebase, and Gemini AI, featuring an **Obsidian & Fresh Lime** dual-theme UI, Plus Jakarta Sans typography, and BDT (`৳`) currency support.
+*Snap it. Track it.* A modern Android personal expense & income tracker built with Kotlin, SQLite, Firebase, and Gemini AI, featuring an **Obsidian & Fresh Lime** dual-theme UI, Plus Jakarta Sans typography, and BDT (`৳`) currency support.
 
 ## Features
 
@@ -9,9 +9,10 @@ A modern Android personal expense & income tracker built with Kotlin, SQLite, Fi
   - Live monthly balance card with budget percentage pill and clickable **Income** / **Expenses** chips.
   - 7-day (`Sat–Fri`) weekly spending bar chart with distinct per-day gradient colors and a tap-to-inspect **Day Transactions** bottom sheet.
   - Quick action tiles (`Add ৳`, `AI Scan`, `Budget`, `Insights`) and a `NestedScrollView` **Recent** list with **See all transactions** below.
-- **AI Snap & Auto-Fill (`SmartSnapAnalyzer`):**
-  - Hybrid **Firebase AI (`gemini-2.5-flash`)** + offline **Google ML Kit Image Labeling** fallback.
-  - Take a photo or pick from Gallery via **AI Scan** (Dashboard) or **Scan with AI** (`AddExpenseActivity`) to auto-detect item name, category, and visible price, then save in one tap from the **Quick Log** bottom sheet.
+- **Smart Entry (`AI Scan`, `Voice Log`, `Paste SMS`):**
+  - **AI Scan (`SmartSnapAnalyzer`):** Hybrid **Firebase AI (`gemini-2.5-flash`)** + offline **Google ML Kit Image Labeling** fallback. Snap any item or receipt to auto-detect title, category, and visible price.
+  - **Voice Log (`SmartVoiceParser`):** Speak multiple items naturally in English, Banglish, or Bangla and save them all in one tap from the **Voice Log Review** sheet.
+  - **Wallet & Bank Tracker (`MfsTransactionParser`, `MfsNotificationListenerService`):** Supports **bKash, Nagad, Rocket, Upay, CellFin, Tap** & **BD Banks** (`Cash Out` + Fee, `Payment`, `Pay Bill`, `Send Money`, `Cash In`) via **Paste SMS** or live notification auto-detect with `TrxID` duplicate protection.
 - **Smart Icon Search & AI SVG Generator (`SmartIconResolver`, `LucideVectorDrawable`):**
   - Instant offline keyword matching across bundled vector icons, online search across **Lucide & Tabler** (`6,500+` stroke icons via Iconify), and **Gemini AI** keyword/SVG generation fallback.
 - **Add / Edit Transaction (`AddExpenseActivity`):**

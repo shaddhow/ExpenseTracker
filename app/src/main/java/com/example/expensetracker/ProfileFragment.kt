@@ -146,6 +146,7 @@ class ProfileFragment : Fragment() {
         val switchThemeMode = view.findViewById<SwitchMaterial>(R.id.switchThemeMode)
         val switchDailyReminder = view.findViewById<SwitchMaterial>(R.id.switchDailyReminder)
         val switchHaptic = view.findViewById<SwitchMaterial>(R.id.switchHaptic)
+        val switchMfsAutoDetect = view.findViewById<SwitchMaterial>(R.id.switchMfsAutoDetect)
         val rowMonthlyBudget = view.findViewById<View>(R.id.rowMonthlyBudget)
         val tvProfileBudgetValue = view.findViewById<TextView>(R.id.tvProfileBudgetValue)
 
@@ -204,6 +205,43 @@ class ProfileFragment : Fragment() {
                 AppFeedback.show(requireActivity(), "Haptic feedback turned off")
             }
         }
+
+        // Auto-detect Wallet & Bank notifications switch
+        fun syncMfsSwitch() {
+            val active = UserManager.isMfsAutoDetectEnabled(requireContext()) &&
+                MfsNotificationListenerService.isPermissionGranted(requireContext())
+            switchMfsAutoDetect.setOnCheckedChangeListener(null)
+            switchMfsAutoDetect.isChecked = active
+            styleSwitch(switchMfsAutoDetect, active)
+            switchMfsAutoDetect.setOnCheckedChangeListener { _, checked ->
+                HapticHelper.tap(switchMfsAutoDetect)
+                if (checked) {
+                    if (MfsNotificationListenerService.isPermissionGranted(requireContext())) {
+                        UserManager.setMfsAutoDetectEnabled(requireContext(), true)
+                        styleSwitch(switchMfsAutoDetect, true)
+                        AppFeedback.show(requireActivity(), "Wallet & Bank auto-detect enabled", AppFeedback.Tone.SUCCESS)
+                    } else {
+                        switchMfsAutoDetect.isChecked = false
+                        styleSwitch(switchMfsAutoDetect, false)
+                        AppDialogs.showPermissionDialog(
+                            context = requireContext(),
+                            iconRes = R.drawable.ic_sms,
+                            title = "Allow notification access?",
+                            message = "SpendSnap reads incoming bKash, Nagad, Rocket, Upay, and Bank alert notifications to auto-log transactions.",
+                            onAllow = {
+                                UserManager.setMfsAutoDetectEnabled(requireContext(), true)
+                                startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            }
+                        )
+                    }
+                } else {
+                    UserManager.setMfsAutoDetectEnabled(requireContext(), false)
+                    styleSwitch(switchMfsAutoDetect, false)
+                    AppFeedback.show(requireActivity(), "Wallet & Bank auto-detect turned off")
+                }
+            }
+        }
+        syncMfsSwitch()
 
         // Monthly budget dialog
         fun updateBudgetLabel() {
@@ -324,7 +362,7 @@ class ProfileFragment : Fragment() {
                 context = requireContext(),
                 iconRes = R.drawable.ic_camera,
                 title = "Allow camera access?",
-                message = "ExpenseTracker uses the camera only to take your profile photo. Photos stay on this device.",
+                message = "SpendSnap uses the camera only to take your profile photo. Photos stay on this device.",
                 onAllow = {
                     requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }
