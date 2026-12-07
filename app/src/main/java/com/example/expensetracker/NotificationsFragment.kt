@@ -36,8 +36,24 @@ class NotificationsFragment : Fragment() {
 
         tabs.forEach { (tab, index) ->
             tab.setOnClickListener {
+                HapticHelper.tap(tab)
                 selectedPeriod = index
                 renderPeriod(view)
+            }
+        }
+
+        view.findViewById<View>(R.id.cardBudgetLeft).setOnClickListener {
+            HapticHelper.tap(it)
+            val current = UserManager.getMonthlyBudget(requireContext())
+            AppDialogs.showBudgetDialog(requireContext(), current) { newBudget ->
+                UserManager.saveMonthlyBudget(requireContext(), newBudget)
+                CloudSyncManager.saveProfile(UserManager.getUserName(requireContext()), newBudget)
+                renderPeriod(view)
+                AppFeedback.show(
+                    requireActivity(),
+                    "Budget set to ${Format.taka(newBudget)}",
+                    AppFeedback.Tone.SUCCESS
+                )
             }
         }
     }
@@ -102,14 +118,28 @@ class NotificationsFragment : Fragment() {
         val tvDailyAvg = view.findViewById<TextView>(R.id.tvMetricDailyAvg)
         val tvTopSpend = view.findViewById<TextView>(R.id.tvMetricTopSpend)
         val tvBudgetLeft = view.findViewById<TextView>(R.id.tvMetricBudgetLeft)
+        val tvBudgetSub = view.findViewById<TextView>(R.id.tvMetricBudgetSub)
+        val pbBudget = view.findViewById<ProgressBar>(R.id.pbAnalyticsBudget)
 
         val monthSpent = filterExpensesForPeriod(1).sumOf { it.amount }
-        val budgetLeft = UserManager.getMonthlyBudget(requireContext()) - monthSpent
+        val budget = UserManager.getMonthlyBudget(requireContext()).coerceAtLeast(1L)
+        val budgetLeft = budget - monthSpent
+        val usedPct = ((monthSpent * 100) / budget).toInt().coerceIn(0, 100)
+
+        tvBudgetSub.text = "${Format.taka(monthSpent)} / ${Format.taka(budget)} ›"
+        pbBudget.progress = usedPct
+        val barColor = when {
+            usedPct >= 100 -> R.color.expense
+            usedPct >= 80 -> R.color.warn
+            else -> R.color.lime
+        }
+        pbBudget.progressTintList = ColorStateList.valueOf(ContextCompat.getColor(requireContext(), barColor))
+
         if (budgetLeft < 0) {
             tvBudgetLeft.text = "Over ${Format.taka(kotlin.math.abs(budgetLeft))}"
             tvBudgetLeft.setTextColor(ContextCompat.getColor(requireContext(), R.color.expense))
         } else {
-            tvBudgetLeft.text = Format.taka(budgetLeft)
+            tvBudgetLeft.text = "${Format.taka(budgetLeft)} left"
             tvBudgetLeft.setTextColor(primaryColor)
         }
 
@@ -187,7 +217,7 @@ class NotificationsFragment : Fragment() {
 
         val now = Calendar.getInstance()
         val daysInPeriod = when (selectedPeriod) {
-            0 -> ((now.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7 + 1).coerceAtLeast(1)
+            0 -> ((now.get(Calendar.DAY_OF_WEEK) - Calendar.SATURDAY + 7) % 7 + 1).coerceAtLeast(1)
             2 -> now.get(Calendar.DAY_OF_YEAR).coerceAtLeast(1)
             else -> now.get(Calendar.DAY_OF_MONTH).coerceAtLeast(1)
         }
@@ -198,8 +228,8 @@ class NotificationsFragment : Fragment() {
         val now = Calendar.getInstance()
         val startMs = when (period) {
             0 -> Calendar.getInstance().apply {
-                firstDayOfWeek = Calendar.MONDAY
-                set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+                val daysSinceSat = (get(Calendar.DAY_OF_WEEK) - Calendar.SATURDAY + 7) % 7
+                add(Calendar.DAY_OF_YEAR, -daysSinceSat)
                 set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             }.timeInMillis

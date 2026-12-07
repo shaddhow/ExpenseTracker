@@ -1,5 +1,6 @@
 package com.example.expensetracker
 
+import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -40,9 +41,11 @@ class HistoryFragment : Fragment() {
 
         rvHistory = view.findViewById(R.id.rvHistory)
         tvEmpty = view.findViewById(R.id.tvEmptyHistory)
-        adapter = TransactionAdapter(showDay = false) { tx ->
-            confirmDelete(tx)
-        }
+        adapter = TransactionAdapter(
+            showDay = false,
+            onClick = { tx -> showTransactionActions(tx) },
+            onLongClick = { tx -> confirmDelete(tx) }
+        )
         rvHistory.layoutManager = LinearLayoutManager(requireContext())
         rvHistory.adapter = adapter
 
@@ -63,7 +66,12 @@ class HistoryFragment : Fragment() {
             refreshList()
         }
 
-        chips.forEach { (chip, filter) -> chip.setOnClickListener { updateChips(filter) } }
+        chips.forEach { (chip, filter) ->
+            chip.setOnClickListener {
+                HapticHelper.tap(chip)
+                updateChips(filter)
+            }
+        }
 
         view.findViewById<EditText>(R.id.etSearch).addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -83,6 +91,28 @@ class HistoryFragment : Fragment() {
     private fun reloadFromDb() {
         allTransactions = TransactionRepository.getAll(requireContext())
         refreshList()
+    }
+
+    private fun showTransactionActions(tx: Transaction) {
+        AppDialogs.showTransactionActionsSheet(
+            context = requireContext(),
+            tx = tx,
+            onEdit = {
+                startActivity(
+                    Intent(requireContext(), AddExpenseActivity::class.java)
+                        .putExtra(AddExpenseActivity.EXTRA_EDIT_TX_ID, tx.id)
+                )
+            },
+            onChangeIcon = {
+                AppDialogs.showIconPickerSheet(requireContext()) { key ->
+                    SmartIconResolver.setCustomIconKey(requireContext(), tx.id, key)
+                    reloadFromDb()
+                    adapter.notifyDataSetChanged()
+                    AppFeedback.show(requireActivity(), "Icon updated", AppFeedback.Tone.SUCCESS)
+                }
+            },
+            onDelete = { confirmDelete(tx) }
+        )
     }
 
     private fun confirmDelete(tx: Transaction) {

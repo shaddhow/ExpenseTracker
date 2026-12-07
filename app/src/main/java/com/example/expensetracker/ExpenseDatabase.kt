@@ -48,6 +48,24 @@ class ExpenseDatabase(context: Context) :
         return writableDatabase.insert(TABLE_TX, null, values)
     }
 
+    fun update(
+        id: Long,
+        title: String,
+        category: Category,
+        amount: Long,
+        isIncome: Boolean,
+        timeMillis: Long
+    ): Boolean {
+        val values = ContentValues().apply {
+            put(COL_TITLE, title)
+            put(COL_CATEGORY, category.name)
+            put(COL_AMOUNT, amount)
+            put(COL_IS_INCOME, if (isIncome) 1 else 0)
+            put(COL_TIME, timeMillis)
+        }
+        return writableDatabase.update(TABLE_TX, values, "$COL_ID = ?", arrayOf(id.toString())) > 0
+    }
+
     fun getAll(): List<Transaction> {
         val list = ArrayList<Transaction>()
         val cursor = readableDatabase.query(

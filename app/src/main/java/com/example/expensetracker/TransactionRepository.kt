@@ -19,6 +19,9 @@ object TransactionRepository {
 
     fun getAll(context: Context): List<Transaction> = database(context).getAll()
 
+    fun getById(context: Context, id: Long): Transaction? =
+        getAll(context).firstOrNull { it.id == id }
+
     fun add(
         context: Context,
         title: String,
@@ -35,6 +38,25 @@ object TransactionRepository {
             )
         }
         return id
+    }
+
+    fun update(
+        context: Context,
+        id: Long,
+        title: String,
+        category: Category,
+        amount: Long,
+        isIncome: Boolean,
+        timeMillis: Long,
+        syncToCloud: Boolean = true
+    ): Boolean {
+        val updated = database(context).update(id, title, category, amount, isIncome, timeMillis)
+        if (updated && syncToCloud) {
+            CloudSyncManager.uploadTransaction(
+                Transaction(id, title, category, amount, isIncome, timeMillis)
+            )
+        }
+        return updated
     }
 
     fun delete(context: Context, id: Long): Boolean {

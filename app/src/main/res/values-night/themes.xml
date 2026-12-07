@@ -10,9 +10,12 @@
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="android:colorBackground">@color/bg_screen</item>
         <item name="android:windowBackground">@color/bg_screen</item>
+        <item name="android:fontFamily">@font/plus_jakarta</item>
+        <item name="fontFamily">@font/plus_jakarta</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+        <item name="bottomSheetDialogTheme">@style/Theme.ExpenseTracker.BottomSheet</item>
     </style>
 </resources>

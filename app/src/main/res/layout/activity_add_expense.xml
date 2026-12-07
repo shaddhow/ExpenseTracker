@@ -25,6 +25,7 @@
             android:orientation="horizontal">
 
             <TextView
+                android:id="@+id/tvAddTxTitle"
                 style="@style/TextScreenTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -131,6 +132,7 @@
 
         <!-- Category 4x2 Grid -->
         <TextView
+            android:id="@+id/tvCategorySectionLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
@@ -408,20 +410,41 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Note Field -->
-        <EditText
-            android:id="@+id/etNote"
+        <!-- Note Field + Manual Icon Picker -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:background="@drawable/bg_capsule_input"
-            android:hint="Add a note (optional)"
-            android:importantForAutofill="no"
-            android:inputType="textCapSentences"
-            android:paddingHorizontal="16dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_muted"
-            android:textSize="14sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etNote"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_capsule_input"
+                android:hint="Add a note (optional)"
+                android:importantForAutofill="no"
+                android:inputType="textCapSentences"
+                android:paddingHorizontal="16dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_muted"
+                android:textSize="14sp" />
+
+            <ImageView
+                android:id="@+id/btnPickCustomIcon"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_capsule_input"
+                android:clickable="true"
+                android:contentDescription="Choose Icon"
+                android:focusable="true"
+                android:padding="14dp"
+                android:src="@drawable/ic_search"
+                app:tint="@color/accent_text" />
+        </LinearLayout>
 
         <!-- Date Field -->
         <LinearLayout

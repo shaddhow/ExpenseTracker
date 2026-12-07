@@ -16,7 +16,7 @@
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
         android:paddingTop="20dp"
-        android:paddingBottom="116dp">
+        android:paddingBottom="136dp">
 
         <!-- Avatar with Camera Action -->
         <FrameLayout
@@ -41,7 +41,7 @@
                 android:fontFamily="sans-serif-black"
                 android:gravity="center"
                 android:text="ET"
-                android:textColor="@color/lime"
+                android:textColor="@color/avatar_text"
                 android:textSize="30sp" />
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -63,7 +63,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@null"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
@@ -557,6 +557,59 @@
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/switchDailyReminder"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:thumbTint="@color/text_primary"
+                    app:trackTint="@color/bg_chip" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/border_subtle" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingVertical="10dp">
+
+                <ImageView
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_setting_icon"
+                    android:backgroundTint="@color/lime_soft"
+                    android:contentDescription="@null"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_kw_phone"
+                    app:tint="@color/accent_text" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Haptic feedback"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Subtle vibration on taps"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/switchHaptic"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     app:thumbTint="@color/text_primary"

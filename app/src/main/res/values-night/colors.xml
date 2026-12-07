@@ -1,29 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- DARK overrides. Brand colors (lime, obsidian...) live only in values/colors.xml.
-         Legacy aliases are inherited from values/colors.xml and resolve to these values. -->
-    <color name="bg_screen">#0A0B0E</color>
-    <color name="bg_card">#14161B</color>
-    <color name="bg_chip">#1E2128</color>
-    <color name="border_subtle">#14FFFFFF</color>
+    <!-- DARK overrides. -->
+    <color name="amber">#F59E0B</color>
+    <color name="sky">#38BDF8</color>
+    <color name="cat_violet">#A78BFA</color>
+    <color name="cat_teal">#2DD4BF</color>
 
-    <color name="text_primary">#F8FAFC</color>
+    <color name="bg_screen">#0B1210</color>
+    <color name="bg_card">#131D1A</color>
+    <color name="bg_chip">#1B2925</color>
+    <color name="border_subtle">#22302C</color>
+
+    <color name="text_primary">#F1F5F9</color>
     <color name="text_secondary">#94A3B8</color>
     <color name="text_muted">#64748B</color>
 
-    <color name="on_lime">#0A0B0E</color>
+    <color name="on_lime">#1A2E05</color>
     <color name="accent_text">#A3E635</color>
     <color name="lime_soft">#2EA3E635</color>
     <color name="top_glow">#2EA3E635</color>
-    <color name="bg_screen_clear">#000A0B0E</color>
+    <color name="bg_screen_clear">#000B1210</color>
 
     <color name="income">#4ADE80</color>
     <color name="expense">#FB7185</color>
-    <color name="ink">#F8FAFC</color>
+    <color name="ink">#F1F5F9</color>
 
-    <color name="hero_start">#191E18</color>
-    <color name="hero_end">#111411</color>
-    <color name="hero_border">#4DA3E635</color>
+    <color name="hero_start">#064E3B</color>
+    <color name="hero_end">#047857</color>
+    <color name="hero_border">#26A3E635</color>
+    <color name="hero_chip_bg">#24FFFFFF</color>
+    <color name="hero_income">#BBF7D0</color>
+    <color name="hero_expense">#FECDD3</color>
+    <color name="hero_text">#FFFFFFFF</color>
+    <color name="hero_currency">#A3E635</color>
+
+    <color name="avatar_bg">#064E3B</color>
+    <color name="avatar_text">#A3E635</color>
+
+    <color name="nav_bar">#131D1A</color>
+    <color name="nav_bar_stroke">#22302C</color>
+    <color name="nav_icon_inactive">#94A3B8</color>
 
     <color name="tile_bg">#14161B</color>
 

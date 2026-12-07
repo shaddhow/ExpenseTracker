@@ -2,6 +2,8 @@ package com.example.expensetracker
 
 import android.app.DatePickerDialog
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
@@ -18,9 +20,25 @@ import java.util.Locale
 
 class AddExpenseActivity : AppCompatActivity() {
 
+    private data class IncomeSource(val label: String, val iconRes: Int, val colorRes: Int)
+
     private var selectedType: String = "EXPENSE"
     private var selectedCategory: Category = Category.FOOD
+    private var selectedIncomeIndex: Int = 0
     private val calendar: Calendar = Calendar.getInstance()
+    private var editTxId: Long = -1L
+    private var pendingCustomIconKey: String? = null
+
+    private val incomeSources = listOf(
+        IncomeSource("Salary", R.drawable.ic_kw_card, R.color.income),
+        IncomeSource("Pocket", R.drawable.ic_quick_budget, R.color.accent_text),
+        IncomeSource("Freelance", R.drawable.ic_kw_laptop, R.color.sky),
+        IncomeSource("Tuition", R.drawable.ic_cat_education, R.color.cat_teal),
+        IncomeSource("Bonus", R.drawable.ic_kw_bolt, R.color.amber),
+        IncomeSource("Gift", R.drawable.ic_kw_gift, R.color.expense),
+        IncomeSource("Business", R.drawable.ic_kw_grocery, R.color.cat_violet),
+        IncomeSource("Other", R.drawable.ic_cat_other, R.color.text_secondary)
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -34,7 +52,95 @@ class AddExpenseActivity : AppCompatActivity() {
         val toggleExpense = findViewById<TextView>(R.id.toggleExpense)
         val toggleIncome = findViewById<TextView>(R.id.toggleIncome)
         val toggleTransfer = findViewById<TextView>(R.id.toggleTransfer)
+        val tvCategorySectionLabel = findViewById<TextView>(R.id.tvCategorySectionLabel)
+        val btnSave = findViewById<MaterialButton>(R.id.btnSaveTransaction)
+        val etNote = findViewById<EditText>(R.id.etNote)
         val typeTabs = listOf(toggleExpense to "EXPENSE", toggleIncome to "INCOME", toggleTransfer to "TRANSFER")
+
+        // Category / Source 4x2 Grid
+        val categories = listOf(
+            Triple(findViewById<LinearLayout>(R.id.catFood), findViewById<ImageView>(R.id.iconFood), findViewById<TextView>(R.id.tvCatFood) to Category.FOOD),
+            Triple(findViewById<LinearLayout>(R.id.catTransport), findViewById<ImageView>(R.id.iconTransport), findViewById<TextView>(R.id.tvCatTransport) to Category.TRANSPORT),
+            Triple(findViewById<LinearLayout>(R.id.catShopping), findViewById<ImageView>(R.id.iconShopping), findViewById<TextView>(R.id.tvCatShopping) to Category.SHOPPING),
+            Triple(findViewById<LinearLayout>(R.id.catBills), findViewById<ImageView>(R.id.iconBills), findViewById<TextView>(R.id.tvCatBills) to Category.BILLS),
+            Triple(findViewById<LinearLayout>(R.id.catLeisure), findViewById<ImageView>(R.id.iconLeisure), findViewById<TextView>(R.id.tvCatLeisure) to Category.LEISURE),
+            Triple(findViewById<LinearLayout>(R.id.catEducation), findViewById<ImageView>(R.id.iconEducation), findViewById<TextView>(R.id.tvCatEducation) to Category.EDUCATION),
+            Triple(findViewById<LinearLayout>(R.id.catHealth), findViewById<ImageView>(R.id.iconHealth), findViewById<TextView>(R.id.tvCatHealth) to Category.HEALTH),
+            Triple(findViewById<LinearLayout>(R.id.catOther), findViewById<ImageView>(R.id.iconOther), findViewById<TextView>(R.id.tvCatOther) to Category.OTHER)
+        )
+
+        val iconOther = findViewById<ImageView>(R.id.iconOther)
+        val btnPickCustomIcon = findViewById<ImageView>(R.id.btnPickCustomIcon)
+
+        fun applyCustomIconPreview(key: String?) {
+            SmartIconResolver.bindKeyPreview(btnPickCustomIcon, this, key, R.color.accent_text)
+        }
+
+        fun updateOtherLiveIcon(noteText: String) {
+            val lucideSvg = SmartIconResolver.getCachedLucideSvg(this, pendingCustomIconKey)
+            if (lucideSvg != null) {
+                iconOther.clearColorFilter()
+                iconOther.setImageDrawable(
+                    LucideVectorDrawable(lucideSvg, ContextCompat.getColor(this, R.color.accent_text))
+                )
+                return
+            }
+            val customChoice = SmartIconResolver.findChoice(pendingCustomIconKey)
+            if (customChoice != null) {
+                iconOther.setImageResource(customChoice.iconRes)
+                if (customChoice.preserveOriginalColors) iconOther.clearColorFilter()
+                else iconOther.setColorFilter(ContextCompat.getColor(this, customChoice.colorRes))
+                return
+            }
+            val match = SmartIconResolver.matchLocal(noteText, Category.OTHER)
+            if (match != null) {
+                iconOther.setImageResource(match.iconRes)
+                if (match.preserveOriginalColors) {
+                    iconOther.clearColorFilter()
+                } else {
+                    iconOther.setColorFilter(ContextCompat.getColor(this, match.colorRes))
+                }
+            } else {
+                iconOther.setImageResource(Category.OTHER.icon)
+                iconOther.setColorFilter(ContextCompat.getColor(this, R.color.text_secondary))
+            }
+        }
+
+        fun renderGrid() {
+            val activeColor = ContextCompat.getColor(this, R.color.text_primary)
+            val inactiveColor = ContextCompat.getColor(this, R.color.text_secondary)
+            val isIncomeMode = selectedType == "INCOME"
+
+            categories.forEachIndexed { index, (tile, icon, textPair) ->
+                val (label, cat) = textPair
+                if (isIncomeMode) {
+                    val src = incomeSources[index]
+                    val isSelected = index == selectedIncomeIndex
+                    tile.setBackgroundResource(if (isSelected) R.drawable.bg_tag_selected else R.drawable.bg_tag_unselected)
+                    label.text = src.label
+                    label.setTextColor(if (isSelected) activeColor else inactiveColor)
+                    if (index == 7 && (pendingCustomIconKey != null || etNote.text.isNotEmpty())) {
+                        updateOtherLiveIcon(etNote.text.toString())
+                    } else {
+                        icon.setImageResource(src.iconRes)
+                        icon.setColorFilter(ContextCompat.getColor(this, src.colorRes))
+                    }
+                    icon.alpha = if (isSelected) 1f else 0.78f
+                } else {
+                    val isSelected = cat == selectedCategory
+                    tile.setBackgroundResource(if (isSelected) R.drawable.bg_tag_selected else R.drawable.bg_tag_unselected)
+                    label.text = cat.label
+                    label.setTextColor(if (isSelected) activeColor else inactiveColor)
+                    if (cat == Category.OTHER) {
+                        updateOtherLiveIcon(etNote.text.toString())
+                    } else {
+                        icon.setImageResource(cat.icon)
+                        icon.setColorFilter(ContextCompat.getColor(this, SmartIconResolver.categoryColorRes(cat)))
+                    }
+                    icon.alpha = if (isSelected) 1f else 0.78f
+                }
+            }
+        }
 
         fun updateTypeSelection(type: String) {
             selectedType = type
@@ -49,41 +155,93 @@ class AddExpenseActivity : AppCompatActivity() {
                 tab.elevation = if (isSelected) 4f else 0f
                 tab.setTextColor(if (isSelected) primaryColor else secondaryColor)
             }
-        }
-        typeTabs.forEach { (tab, tabType) -> tab.setOnClickListener { updateTypeSelection(tabType) } }
-        intent.getStringExtra(EXTRA_INITIAL_TYPE)?.let { initial ->
-            if (initial == "INCOME" || initial == "EXPENSE" || initial == "TRANSFER") {
-                updateTypeSelection(initial)
+            val verb = if (editTxId > 0L) "Update" else "Save"
+            when (type) {
+                "INCOME" -> {
+                    tvCategorySectionLabel.text = "Income source"
+                    btnSave.text = "$verb Income"
+                    etNote.hint = "Add a note (e.g. Monthly salary)"
+                }
+                "TRANSFER" -> {
+                    tvCategorySectionLabel.text = "Category"
+                    btnSave.text = "$verb Transfer"
+                    etNote.hint = "Add a note (optional)"
+                }
+                else -> {
+                    tvCategorySectionLabel.text = "Category"
+                    btnSave.text = "$verb Expense"
+                    etNote.hint = "Add a note (optional)"
+                }
             }
+            renderGrid()
         }
 
-        // Category 4x2 Grid
-        val categories = listOf(
-            Triple(findViewById<LinearLayout>(R.id.catFood), findViewById<ImageView>(R.id.iconFood), findViewById<TextView>(R.id.tvCatFood) to Category.FOOD),
-            Triple(findViewById<LinearLayout>(R.id.catTransport), findViewById<ImageView>(R.id.iconTransport), findViewById<TextView>(R.id.tvCatTransport) to Category.TRANSPORT),
-            Triple(findViewById<LinearLayout>(R.id.catShopping), findViewById<ImageView>(R.id.iconShopping), findViewById<TextView>(R.id.tvCatShopping) to Category.SHOPPING),
-            Triple(findViewById<LinearLayout>(R.id.catBills), findViewById<ImageView>(R.id.iconBills), findViewById<TextView>(R.id.tvCatBills) to Category.BILLS),
-            Triple(findViewById<LinearLayout>(R.id.catLeisure), findViewById<ImageView>(R.id.iconLeisure), findViewById<TextView>(R.id.tvCatLeisure) to Category.LEISURE),
-            Triple(findViewById<LinearLayout>(R.id.catEducation), findViewById<ImageView>(R.id.iconEducation), findViewById<TextView>(R.id.tvCatEducation) to Category.EDUCATION),
-            Triple(findViewById<LinearLayout>(R.id.catHealth), findViewById<ImageView>(R.id.iconHealth), findViewById<TextView>(R.id.tvCatHealth) to Category.HEALTH),
-            Triple(findViewById<LinearLayout>(R.id.catOther), findViewById<ImageView>(R.id.iconOther), findViewById<TextView>(R.id.tvCatOther) to Category.OTHER)
-        )
+        typeTabs.forEach { (tab, tabType) ->
+            tab.setOnClickListener {
+                HapticHelper.tap(tab)
+                updateTypeSelection(tabType)
+            }
+        }
 
         fun selectCategory(category: Category) {
             selectedCategory = category
-            val activeColor = ContextCompat.getColor(this, R.color.text_primary)
-            val inactiveColor = ContextCompat.getColor(this, R.color.text_secondary)
-            categories.forEach { (tile, icon, textPair) ->
-                val (label, cat) = textPair
-                val isSelected = cat == category
-                tile.setBackgroundResource(if (isSelected) R.drawable.bg_tag_selected else R.drawable.bg_tag_unselected)
-                icon.setColorFilter(if (isSelected) activeColor else inactiveColor)
-                label.setTextColor(if (isSelected) activeColor else inactiveColor)
+            renderGrid()
+            if (category == Category.OTHER) {
+                etNote.hint = "What is this for? (e.g. Gift, WiFi, Gym)"
+                etNote.requestFocus()
+            } else {
+                etNote.hint = "Add a note (optional)"
             }
         }
-        categories.forEach { (tile, _, textPair) -> tile.setOnClickListener { selectCategory(textPair.second) } }
+
+        categories.forEachIndexed { index, (tile, _, textPair) ->
+            tile.setOnClickListener {
+                HapticHelper.tap(tile)
+                if (selectedType == "INCOME") {
+                    selectedIncomeIndex = index
+                    renderGrid()
+                    if (index == 7) {
+                        etNote.hint = "Where is this income from?"
+                        etNote.requestFocus()
+                    }
+                } else {
+                    selectCategory(textPair.second)
+                }
+            }
+        }
+
+        intent.getStringExtra(EXTRA_INITIAL_TYPE)?.let { initial ->
+            if (initial == "INCOME" || initial == "EXPENSE" || initial == "TRANSFER") {
+                selectedType = initial
+            }
+        }
+        updateTypeSelection(selectedType)
+
+        etNote.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if ((selectedType == "INCOME" && selectedIncomeIndex == 7) ||
+                    (selectedType != "INCOME" && selectedCategory == Category.OTHER)
+                ) {
+                    updateOtherLiveIcon(s?.toString().orEmpty())
+                }
+            }
+        })
+
+        btnPickCustomIcon.setOnClickListener {
+            AppDialogs.showIconPickerSheet(this) { key ->
+                pendingCustomIconKey = key
+                applyCustomIconPreview(key)
+                updateOtherLiveIcon(etNote.text.toString())
+            }
+        }
 
         // Date Picker
+        val initialDateMillis = intent.getLongExtra(EXTRA_INITIAL_DATE_MILLIS, -1L)
+        if (initialDateMillis > 0L) {
+            calendar.timeInMillis = initialDateMillis
+        }
         val tvSelectedDate = findViewById<TextView>(R.id.tvSelectedDate)
         val dateFormat = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
         tvSelectedDate.text = dateFormat.format(calendar.time)
@@ -103,10 +261,41 @@ class AddExpenseActivity : AppCompatActivity() {
             ).show()
         }
 
-        // Save Button -> Persist to SQLite database
+        // Save / Update Button -> Persist to SQLite database
         val etBigAmount = findViewById<EditText>(R.id.etBigAmount)
-        val etNote = findViewById<EditText>(R.id.etNote)
-        findViewById<MaterialButton>(R.id.btnSaveTransaction).setOnClickListener {
+        val tvTitle = findViewById<TextView>(R.id.tvAddTxTitle)
+
+        editTxId = intent.getLongExtra(EXTRA_EDIT_TX_ID, -1L)
+        if (editTxId > 0L) {
+            val existing = TransactionRepository.getById(this, editTxId)
+            if (existing != null) {
+                tvTitle.text = "Edit Transaction"
+                etBigAmount.setText(existing.amount.toString())
+                etNote.setText(existing.title)
+                if (existing.isIncome) {
+                    val idx = incomeSources.indexOfFirst {
+                        existing.title.contains(it.label, ignoreCase = true)
+                    }
+                    selectedIncomeIndex = if (idx >= 0) idx else 0
+                    updateTypeSelection("INCOME")
+                } else {
+                    if (existing.category != Category.INCOME) {
+                        selectedCategory = existing.category
+                    }
+                    updateTypeSelection("EXPENSE")
+                }
+                calendar.timeInMillis = existing.timeMillis
+                tvSelectedDate.text = dateFormat.format(calendar.time)
+                pendingCustomIconKey = SmartIconResolver.getCustomIconKey(this, editTxId)
+                applyCustomIconPreview(pendingCustomIconKey)
+                renderGrid()
+            } else {
+                editTxId = -1L
+            }
+        }
+
+        btnSave.setOnClickListener {
+            HapticHelper.confirm(it)
             val amount = etBigAmount.text.toString().trim().toLongOrNull()
             if (amount == null || amount <= 0) {
                 etBigAmount.error = "Please enter a valid amount"
@@ -115,30 +304,50 @@ class AddExpenseActivity : AppCompatActivity() {
             }
 
             val isIncome = selectedType == "INCOME"
-            val categoryToSave = if (isIncome && selectedCategory == Category.FOOD) Category.INCOME else selectedCategory
+            val categoryToSave = if (isIncome) Category.INCOME else selectedCategory
             val note = etNote.text.toString().trim()
             val title = when {
                 note.isNotEmpty() -> note
+                isIncome -> incomeSources[selectedIncomeIndex].label
                 selectedType == "TRANSFER" -> "Transfer (${categoryToSave.label})"
                 else -> categoryToSave.label
             }
 
-            TransactionRepository.add(
-                context = this,
-                title = title,
-                category = categoryToSave,
-                amount = amount,
-                isIncome = isIncome,
-                timeMillis = calendar.timeInMillis
-            )
-
-            NotificationHelper.checkAndNotifyBudget(this)
-            Toast.makeText(this, "Saved ${Format.taka(amount)}", Toast.LENGTH_SHORT).show()
+            if (editTxId > 0L) {
+                TransactionRepository.update(
+                    context = this,
+                    id = editTxId,
+                    title = title,
+                    category = categoryToSave,
+                    amount = amount,
+                    isIncome = isIncome,
+                    timeMillis = calendar.timeInMillis
+                )
+                SmartIconResolver.setCustomIconKey(this, editTxId, pendingCustomIconKey)
+                NotificationHelper.checkAndNotifyBudget(this)
+                Toast.makeText(this, "Updated ${Format.taka(amount)}", Toast.LENGTH_SHORT).show()
+            } else {
+                val newId = TransactionRepository.add(
+                    context = this,
+                    title = title,
+                    category = categoryToSave,
+                    amount = amount,
+                    isIncome = isIncome,
+                    timeMillis = calendar.timeInMillis
+                )
+                if (newId > 0L && pendingCustomIconKey != null) {
+                    SmartIconResolver.setCustomIconKey(this, newId, pendingCustomIconKey)
+                }
+                NotificationHelper.checkAndNotifyBudget(this)
+                Toast.makeText(this, "Saved ${Format.taka(amount)}", Toast.LENGTH_SHORT).show()
+            }
             finish()
         }
     }
 
     companion object {
         const val EXTRA_INITIAL_TYPE = "extra_initial_type"
+        const val EXTRA_EDIT_TX_ID = "extra_edit_tx_id"
+        const val EXTRA_INITIAL_DATE_MILLIS = "extra_initial_date_millis"
     }
 }

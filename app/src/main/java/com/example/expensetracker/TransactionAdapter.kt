@@ -23,6 +23,7 @@ sealed class TransactionListItem {
  */
 class TransactionAdapter(
     private val showDay: Boolean,
+    private val onClick: ((Transaction) -> Unit)? = null,
     private val onLongClick: ((Transaction) -> Unit)? = null
 ) : ListAdapter<TransactionListItem, RecyclerView.ViewHolder>(DIFF) {
 
@@ -43,7 +44,7 @@ class TransactionAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
             is TransactionListItem.Header -> (holder as HeaderHolder).text.text = item.text
-            is TransactionListItem.Row -> (holder as RowHolder).bind(item.transaction, showDay, onLongClick)
+            is TransactionListItem.Row -> (holder as RowHolder).bind(item.transaction, showDay, onClick, onLongClick)
         }
     }
 
@@ -55,9 +56,14 @@ class TransactionAdapter(
         private val subtitle: TextView = view.findViewById(R.id.tvSubtitle)
         private val amount: TextView = view.findViewById(R.id.tvAmount)
 
-        fun bind(tx: Transaction, showDay: Boolean, onLongClick: ((Transaction) -> Unit)?) {
+        fun bind(
+            tx: Transaction,
+            showDay: Boolean,
+            onClick: ((Transaction) -> Unit)?,
+            onLongClick: ((Transaction) -> Unit)?
+        ) {
             val context = itemView.context
-            icon.setImageResource(tx.category.icon)
+            SmartIconResolver.bindTransactionIcon(icon, tx)
             title.text = tx.title
             subtitle.text = if (showDay) {
                 "${Format.dayLabel(tx.timeMillis)}, ${Format.time(tx.timeMillis)}"
@@ -67,6 +73,11 @@ class TransactionAdapter(
             amount.text = Format.signedTaka(tx)
             amount.setTextColor(
                 ContextCompat.getColor(context, if (tx.isIncome) R.color.income else R.color.expense)
+            )
+            itemView.setOnClickListener(
+                onClick?.let { cb ->
+                    android.view.View.OnClickListener { cb(tx) }
+                }
             )
             itemView.setOnLongClickListener(
                 onLongClick?.let { cb ->

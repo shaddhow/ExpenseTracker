@@ -127,7 +127,7 @@
             android:textSize="13sp"
             android:visibility="gone" />
 
-        <!-- Key Metrics Strip -->
+        <!-- Asymmetric Bento Metrics Grid -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -141,60 +141,29 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card_container"
-                android:gravity="center"
+                android:elevation="2dp"
                 android:orientation="vertical"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="14dp">
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Daily average"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvMetricDailyAvg"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-black"
                     android:maxLines="1"
                     android:text="৳ 0"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="Daily avg"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card_container"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="14dp">
-
-                <TextView
-                    android:id="@+id/tvMetricTopSpend"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif-black"
-                    android:maxLines="1"
-                    android:text="—"
-                    android:textColor="@color/accent_text"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="Top spend"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="18sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -203,30 +172,88 @@
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card_container"
-                android:gravity="center"
+                android:elevation="2dp"
                 android:orientation="vertical"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="14dp">
+                android:padding="14dp">
 
                 <TextView
-                    android:id="@+id/tvMetricBudgetLeft"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:text="Top category"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvMetricTopSpend"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-black"
                     android:maxLines="1"
-                    android:text="৳ 0"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
+                    android:text="—"
+                    android:textColor="@color/accent_text"
+                    android:textSize="16sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Full-Width Monthly Budget Progress Card -->
+        <LinearLayout
+            android:id="@+id/cardBudgetLeft"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_card_container"
+            android:clickable="true"
+            android:elevation="2dp"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Monthly budget"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvMetricBudgetSub"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="Budget left"
+                    android:text="৳ 0 / ৳ 7,000 ›"
                     android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvMetricBudgetLeft"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:fontFamily="sans-serif-black"
+                android:text="৳ 0 left"
+                android:textColor="@color/text_primary"
+                android:textSize="19sp" />
+
+            <ProgressBar
+                android:id="@+id/pbAnalyticsBudget"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_marginTop="10dp"
+                android:max="100"
+                android:progress="23"
+                android:progressDrawable="@drawable/bg_progress_bar" />
         </LinearLayout>
 
     </LinearLayout>

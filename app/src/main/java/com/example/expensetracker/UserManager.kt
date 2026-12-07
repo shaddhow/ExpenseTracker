@@ -17,6 +17,7 @@ object UserManager {
     private const val KEY_IS_DARK_MODE = "is_dark_mode"
     private const val KEY_MONTHLY_BUDGET = "monthly_budget"
     private const val KEY_DAILY_REMINDER = "daily_reminder_enabled"
+    private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
     private const val KEY_BUDGET_ALERT_MONTH = "budget_alert_month"
     private const val DEFAULT_MONTHLY_BUDGET = 30_000L
 
@@ -111,6 +112,14 @@ object UserManager {
 
     fun setDailyReminderEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_DAILY_REMINDER, enabled).apply()
+    }
+
+    fun isHapticEnabled(context: Context): Boolean {
+        return getPrefs(context).getBoolean(KEY_HAPTIC_ENABLED, true)
+    }
+
+    fun setHapticEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_HAPTIC_ENABLED, enabled).apply()
     }
 
     fun getLastBudgetAlertMonth(context: Context): String {

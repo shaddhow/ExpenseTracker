@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Classic curved hood rickshaw silhouette: folded hood, seat, frame, handlebar & wheels -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M3,12C3,7.5 6.5,4 11,4v8H3zM3,12l3,4h8l3,-5h2.5M15,7h2.5l1.5,9"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.9" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M11,4L5.5,9.5M6.5,17.5m-3,0a3,3 0,1 0,6 0a3,3 0,1 0,-6 0M19,17.5m-2.5,0a2.5,2.5 0,1 0,5 0a2.5,2.5 0,1 0,-5 0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.9" />
+</vector>
