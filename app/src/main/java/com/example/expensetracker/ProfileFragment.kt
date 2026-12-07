@@ -38,14 +38,16 @@ class ProfileFragment : Fragment() {
     private lateinit var btnProfileGoogleSignIn: MaterialButton
     private lateinit var rowCloudSync: View
     private lateinit var rowLogOut: View
+    private lateinit var dividerLogOut: View
     private lateinit var rowResetProfile: View
 
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null && isAdded) {
-            UserManager.saveProfileImageUri(requireContext(), uri.toString())
-            updateProfileAvatar(uri.toString())
+            val savedUri = persistPickedImage(uri) ?: uri.toString()
+            UserManager.saveProfileImageUri(requireContext(), savedUri)
+            updateProfileAvatar(savedUri)
             AppFeedback.show(requireActivity(), "Profile picture updated", AppFeedback.Tone.SUCCESS)
         }
     }
@@ -135,7 +137,9 @@ class ProfileFragment : Fragment() {
         btnProfileGoogleSignIn = view.findViewById(R.id.btnProfileGoogleSignIn)
         rowCloudSync = view.findViewById(R.id.rowCloudSync)
         rowLogOut = view.findViewById(R.id.rowLogOut)
+        dividerLogOut = view.findViewById(R.id.dividerLogOut)
         rowResetProfile = view.findViewById(R.id.rowResetProfile)
+        ivProfileImage.clipToOutline = true
 
         val fabChangePhoto = view.findViewById<FloatingActionButton>(R.id.fabChangePhoto)
         val rowProfileNameHeader = view.findViewById<View>(R.id.rowProfileNameHeader)
@@ -209,6 +213,7 @@ class ProfileFragment : Fragment() {
         updateBudgetLabel()
 
         rowMonthlyBudget.setOnClickListener {
+            HapticHelper.tap(rowMonthlyBudget)
             val currentBudget = UserManager.getMonthlyBudget(requireContext())
             AppDialogs.showBudgetDialog(requireContext(), currentBudget) { newBudget ->
                 UserManager.saveMonthlyBudget(requireContext(), newBudget)
@@ -230,9 +235,13 @@ class ProfileFragment : Fragment() {
         updateAuthUI()
         refreshStats()
 
-        rowProfileNameHeader.setOnClickListener { showEditNameDialog() }
+        rowProfileNameHeader.setOnClickListener {
+            HapticHelper.tap(rowProfileNameHeader)
+            showEditNameDialog()
+        }
 
         fabChangePhoto.setOnClickListener {
+            HapticHelper.tap(fabChangePhoto)
             val hasPhoto = !UserManager.getProfileImageUri(requireContext()).isNullOrEmpty()
             AppDialogs.showPhotoOptionsSheet(
                 context = requireContext(),
@@ -248,16 +257,19 @@ class ProfileFragment : Fragment() {
         }
 
         btnRemovePhoto.setOnClickListener {
+            HapticHelper.tap(btnRemovePhoto)
             UserManager.saveProfileImageUri(requireContext(), null)
             updateProfileAvatar(null)
             AppFeedback.show(requireActivity(), "Photo removed")
         }
 
         btnProfileGoogleSignIn.setOnClickListener {
+            HapticHelper.tap(btnProfileGoogleSignIn)
             googleSignInLauncher.launch(AuthManager.signInIntent(requireActivity()))
         }
 
         rowCloudSync.setOnClickListener {
+            HapticHelper.tap(rowCloudSync)
             AppFeedback.show(requireActivity(), "Syncing with cloud...")
             CloudSyncManager.syncNow(requireContext()) { ok, msg ->
                 if (isAdded) {
@@ -281,8 +293,14 @@ class ProfileFragment : Fragment() {
             }
         }
 
-        rowLogOut.setOnClickListener { confirmLogOut() }
-        rowResetProfile.setOnClickListener { confirmReset() }
+        rowLogOut.setOnClickListener {
+            HapticHelper.tap(rowLogOut)
+            confirmLogOut()
+        }
+        rowResetProfile.setOnClickListener {
+            HapticHelper.tap(rowResetProfile)
+            confirmReset()
+        }
     }
 
     override fun onResume() {
@@ -367,34 +385,61 @@ class ProfileFragment : Fragment() {
             tvAccountStatus.text = "$email · Cloud Sync On"
             layoutGuestCloudCard.visibility = View.GONE
             layoutSignedInCloudCard.visibility = View.VISIBLE
+            rowLogOut.visibility = View.VISIBLE
+            dividerLogOut.visibility = View.VISIBLE
         } else {
             tvAccountStatus.text = "Offline Mode · Guest"
             layoutGuestCloudCard.visibility = View.VISIBLE
             layoutSignedInCloudCard.visibility = View.GONE
+            rowLogOut.visibility = View.GONE
+            dividerLogOut.visibility = View.GONE
         }
     }
 
     private fun confirmLogOut() {
         AppDialogs.showLogOutDialog(requireContext()) {
-            AuthManager.signOut(requireContext()) {
-                if (isAdded) {
-                    updateAuthUI()
-                    AppFeedback.show(requireActivity(), "Logged out")
-                }
+            HapticHelper.confirm(rowLogOut)
+            val appCtx = requireContext().applicationContext
+            AuthManager.signOut(appCtx) {
+                UserManager.setFirstTimeRequired(appCtx)
+                if (!isAdded) return@signOut
+                val intent = Intent(requireContext(), WelcomeActivity::class.java)
+                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                startActivity(intent)
+                requireActivity().finish()
             }
         }
     }
 
     private fun confirmReset() {
         AppDialogs.showResetDialog(requireContext()) {
-            TransactionRepository.clearAll(requireContext())
-            UserManager.resetUserData(requireContext())
-            NotificationHelper.cancelDailyReminder(requireContext())
+            HapticHelper.confirm(rowResetProfile)
+            val appCtx = requireContext().applicationContext
+            TransactionRepository.clearAll(appCtx)
+            UserManager.resetUserData(appCtx)
+            NotificationHelper.cancelDailyReminder(appCtx)
+            File(appCtx.filesDir, "profile_avatar.jpg").delete()
+            AuthManager.signOut(appCtx) {
+                if (!isAdded) return@signOut
+                val intent = Intent(requireContext(), WelcomeActivity::class.java)
+                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                startActivity(intent)
+                requireActivity().finish()
+            }
+        }
+    }
 
-            val intent = Intent(requireContext(), WelcomeActivity::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            startActivity(intent)
-            requireActivity().finish()
+    private fun persistPickedImage(uri: Uri): String? {
+        return try {
+            val file = File(requireContext().filesDir, "profile_avatar.jpg")
+            requireContext().contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(file).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return null
+            Uri.fromFile(file).toString()
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -402,6 +447,7 @@ class ProfileFragment : Fragment() {
         val name = UserManager.getUserName(requireContext())
         if (!uriString.isNullOrEmpty()) {
             try {
+                ivProfileImage.setImageURI(null)
                 ivProfileImage.setImageURI(Uri.parse(uriString))
                 ivProfileImage.visibility = View.VISIBLE
                 tvProfileInitials.visibility = View.GONE

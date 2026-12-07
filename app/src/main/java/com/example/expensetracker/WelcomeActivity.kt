@@ -52,6 +52,12 @@ class WelcomeActivity : AppCompatActivity() {
         val btnContinue = findViewById<MaterialButton>(R.id.btnWelcomeContinue)
         val btnGoogle = findViewById<MaterialButton>(R.id.btnWelcomeGoogle)
 
+        val savedName = UserManager.getUserName(this)
+        if (savedName.isNotEmpty()) {
+            etWelcomeName.setText(savedName)
+            etWelcomeName.setSelection(savedName.length)
+        }
+
         btnContinue.setOnClickListener {
             val name = etWelcomeName.text.toString().trim()
             if (name.isEmpty()) {

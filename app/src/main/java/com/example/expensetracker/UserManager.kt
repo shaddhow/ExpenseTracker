@@ -67,6 +67,13 @@ object UserManager {
     }
 
     /**
+     * Requires onboarding/welcome screen again (used after log out).
+     */
+    fun setFirstTimeRequired(context: Context) {
+        getPrefs(context).edit().putBoolean(KEY_IS_FIRST_TIME, true).apply()
+    }
+
+    /**
      * Retrieves the saved user's name. Defaults to empty string if not set.
      */
     fun getUserName(context: Context): String {
