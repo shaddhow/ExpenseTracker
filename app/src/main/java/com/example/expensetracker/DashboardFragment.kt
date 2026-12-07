@@ -36,7 +36,6 @@ class DashboardFragment : Fragment() {
         view.applySystemBarInsets()
 
         bindGreeting(view)
-        bindThemeToggle(view)
         bindQuickActions(view)
         applyPremiumShadows(view)
 
@@ -128,17 +127,6 @@ class DashboardFragment : Fragment() {
             .take(2)
             .joinToString("") { it.first().uppercase() }
         view.findViewById<TextView>(R.id.tvHeaderAvatar).text = initials.ifEmpty { "ET" }
-    }
-
-    // ---- Light / Dark toggle --------------------------------------------------------------
-
-    private fun bindThemeToggle(view: View) {
-        val toggle = view.findViewById<TextView>(R.id.btnThemeToggle)
-        val isDark = UserManager.isDarkMode(requireContext())
-        toggle.text = if (isDark) "🌙 Dark" else "☀️ Light"
-        toggle.setOnClickListener {
-            UserManager.setDarkMode(requireContext(), !isDark)
-        }
     }
 
     // ---- Balance card (live from SQLite) --------------------------------------------------
