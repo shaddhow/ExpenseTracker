@@ -9,6 +9,7 @@ import android.app.Application
 class ExpenseApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        AppCheckInstaller.install(this)
         UserManager.applyTheme(this)
         NotificationHelper.createChannels(this)
     }

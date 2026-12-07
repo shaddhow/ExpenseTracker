@@ -91,6 +91,63 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <!-- AI Snap & Auto-Fill Card -->
+        <LinearLayout
+            android:id="@+id/btnAddAiSnap"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card_container"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="11dp">
+
+            <ImageView
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_setting_icon"
+                android:backgroundTint="@color/lime_soft"
+                android:importantForAccessibility="no"
+                android:padding="8dp"
+                android:src="@drawable/ic_camera"
+                app:tint="@color/accent_text" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-black"
+                    android:text="Scan with AI"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13.5sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:text="Snap any item or receipt to auto-fill"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-black"
+                android:text="Scan ›"
+                android:textColor="@color/accent_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+
         <!-- Big Amount Input with Lime ৳ Badge -->
         <LinearLayout
             android:layout_width="match_parent"

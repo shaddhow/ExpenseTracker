@@ -11,7 +11,11 @@ import androidx.recyclerview.widget.RecyclerView
 
 /** One line in a transaction list: either a day heading or a transaction. */
 sealed class TransactionListItem {
-    data class Header(val text: String) : TransactionListItem()
+    data class Header(
+        val text: String,
+        val summary: String = "",
+        val expanded: Boolean = true
+    ) : TransactionListItem()
     data class Row(val transaction: Transaction) : TransactionListItem()
 }
 
@@ -24,7 +28,8 @@ sealed class TransactionListItem {
 class TransactionAdapter(
     private val showDay: Boolean,
     private val onClick: ((Transaction) -> Unit)? = null,
-    private val onLongClick: ((Transaction) -> Unit)? = null
+    private val onLongClick: ((Transaction) -> Unit)? = null,
+    private val onHeaderClick: ((String) -> Unit)? = null
 ) : ListAdapter<TransactionListItem, RecyclerView.ViewHolder>(DIFF) {
 
     override fun getItemViewType(position: Int) = when (getItem(position)) {
@@ -35,7 +40,7 @@ class TransactionAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return if (viewType == TYPE_HEADER) {
-            HeaderHolder(inflater.inflate(R.layout.item_transaction_header, parent, false) as TextView)
+            HeaderHolder(inflater.inflate(R.layout.item_transaction_header, parent, false))
         } else {
             RowHolder(inflater.inflate(R.layout.item_transaction, parent, false))
         }
@@ -43,12 +48,27 @@ class TransactionAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
-            is TransactionListItem.Header -> (holder as HeaderHolder).text.text = item.text
+            is TransactionListItem.Header -> (holder as HeaderHolder).bind(item, onHeaderClick)
             is TransactionListItem.Row -> (holder as RowHolder).bind(item.transaction, showDay, onClick, onLongClick)
         }
     }
 
-    private class HeaderHolder(val text: TextView) : RecyclerView.ViewHolder(text)
+    private class HeaderHolder(view: android.view.View) : RecyclerView.ViewHolder(view) {
+        private val text: TextView = view.findViewById(R.id.tvHeader)
+        private val summary: TextView = view.findViewById(R.id.tvHeaderSummary)
+        private val chevron: TextView = view.findViewById(R.id.tvHeaderChevron)
+
+        fun bind(item: TransactionListItem.Header, onHeaderClick: ((String) -> Unit)?) {
+            text.text = item.text
+            summary.text = item.summary
+            summary.visibility = if (item.summary.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+            chevron.text = if (item.expanded) "▴" else "▾"
+            itemView.setOnClickListener {
+                HapticHelper.tap(it)
+                onHeaderClick?.invoke(item.text)
+            }
+        }
+    }
 
     private class RowHolder(view: android.view.View) : RecyclerView.ViewHolder(view) {
         private val icon: ImageView = view.findViewById(R.id.ivIcon)

@@ -12,6 +12,10 @@ import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -243,7 +247,16 @@ object SmartIconResolver {
         }
         val appCtx = context.applicationContext
         executor.execute {
-            val found = fetchLucideSearchResults(appCtx, q, limit = 12)
+            var found = fetchLucideSearchResults(appCtx, q, limit = 12)
+            if (found.isEmpty()) {
+                val synonym = CONCEPT_SYNONYMS[q]
+                if (synonym != null) {
+                    found = fetchLucideSearchResults(appCtx, synonym, limit = 12)
+                }
+            }
+            if (found.isEmpty()) {
+                found = generateAiOrFallbackIcons(appCtx, q)
+            }
             mainHandler.post { onResult(found) }
         }
     }
@@ -367,6 +380,30 @@ object SmartIconResolver {
         }
     }
 
+    private val CONCEPT_SYNONYMS = mapOf(
+        "farming" to "tractor",
+        "agriculture" to "sprout",
+        "garden" to "flower",
+        "gardening" to "flower",
+        "bazar" to "shopping-basket",
+        "cha" to "coffee",
+        "tea" to "coffee",
+        "fuchka" to "utensils",
+        "rickshaw" to "bike",
+        "tuition" to "graduation-cap",
+        "mess" to "home",
+        "hostel" to "bed",
+        "medicine" to "pill",
+        "doctor" to "stethoscope",
+        "cricket" to "trophy",
+        "football" to "trophy",
+        "gym" to "dumbbell",
+        "petrol" to "fuel",
+        "fuel" to "fuel",
+        "salary" to "wallet",
+        "freelance" to "laptop"
+    )
+
     private fun fetchLucideSearchResults(
         context: Context,
         query: String,
@@ -374,7 +411,7 @@ object SmartIconResolver {
     ): List<OnlineIconChoice> {
         return try {
             val encoded = URLEncoder.encode(query, "UTF-8")
-            val searchUrl = URL("https://api.iconify.design/search?query=$encoded&prefix=lucide&limit=$limit")
+            val searchUrl = URL("https://api.iconify.design/search?query=$encoded&prefixes=lucide,tabler&limit=$limit")
             val searchConn = (searchUrl.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 3500
                 readTimeout = 3500
@@ -384,22 +421,18 @@ object SmartIconResolver {
             val iconsArr = searchJson.optJSONArray("icons") ?: return emptyList()
             if (iconsArr.length() == 0) return emptyList()
 
-            val names = ArrayList<String>()
+            val byPrefix = LinkedHashMap<String, MutableList<String>>()
             for (i in 0 until iconsArr.length()) {
                 val raw = iconsArr.optString(i)
-                val shortName = raw.removePrefix("lucide:")
-                if (shortName.isNotBlank()) names.add(shortName)
+                val colonIdx = raw.indexOf(':')
+                if (colonIdx <= 0) continue
+                val prefix = raw.substring(0, colonIdx)
+                val shortName = raw.substring(colonIdx + 1)
+                if (shortName.isNotBlank()) {
+                    byPrefix.getOrPut(prefix) { ArrayList() }.add(shortName)
+                }
             }
-            if (names.isEmpty()) return emptyList()
-
-            val batchUrl = URL("https://api.iconify.design/lucide.json?icons=${names.joinToString(",")}")
-            val batchConn = (batchUrl.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3500
-                readTimeout = 3500
-            }
-            if (batchConn.responseCode != HttpURLConnection.HTTP_OK) return emptyList()
-            val batchJson = JSONObject(batchConn.inputStream.bufferedReader().use { it.readText() })
-            val iconsObj = batchJson.optJSONObject("icons") ?: return emptyList()
+            if (byPrefix.isEmpty()) return emptyList()
 
             val palette = listOf(
                 R.color.accent_text,
@@ -412,27 +445,103 @@ object SmartIconResolver {
             )
 
             val out = ArrayList<OnlineIconChoice>()
-            names.forEachIndexed { idx, name ->
-                val body = iconsObj.optJSONObject(name)?.optString("body")
-                if (!body.isNullOrBlank()) {
-                    val key = "lucide:$name"
-                    cacheLucideSvg(context, key, body)
-                    val pretty = name.replace('-', ' ')
-                        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
-                    out.add(
-                        OnlineIconChoice(
-                            key = key,
-                            label = pretty,
-                            svgBody = body,
-                            colorRes = palette[idx % palette.size]
+            var colorIdx = 0
+            for ((prefix, names) in byPrefix) {
+                val batchUrl = URL("https://api.iconify.design/$prefix.json?icons=${names.joinToString(",")}")
+                val batchConn = (batchUrl.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 3500
+                    readTimeout = 3500
+                }
+                if (batchConn.responseCode != HttpURLConnection.HTTP_OK) continue
+                val batchJson = JSONObject(batchConn.inputStream.bufferedReader().use { it.readText() })
+                val iconsObj = batchJson.optJSONObject("icons") ?: continue
+
+                for (name in names) {
+                    val body = iconsObj.optJSONObject(name)?.optString("body")
+                    if (!body.isNullOrBlank()) {
+                        val key = "$prefix:$name"
+                        cacheLucideSvg(context, key, body)
+                        val pretty = name.replace('-', ' ')
+                            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
+                        out.add(
+                            OnlineIconChoice(
+                                key = key,
+                                label = pretty,
+                                svgBody = body,
+                                colorRes = palette[colorIdx++ % palette.size]
+                            )
                         )
-                    )
+                    }
                 }
             }
             out
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    private fun generateAiOrFallbackIcons(
+        context: Context,
+        query: String
+    ): List<OnlineIconChoice> {
+        val slug = query.replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "custom" }
+        val pretty = query.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
+        }
+
+        // 1) Try Firebase AI (Gemini) to either map to Iconify keywords or generate a 24x24 SVG
+        try {
+            val aiResponse = runBlocking {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-2.5-flash")
+                val prompt = """
+                    User wants a minimalist 24x24 stroke icon for "$query".
+                    Reply ONLY with valid JSON (no markdown):
+                    {"keyword":"single-english-icon-word","svg":"<path d=\"...\"/>"}
+                    Rules for svg: viewBox 0 0 24 24, stroke-only <path>, <circle>, <rect>, or <line> elements, no <svg> wrapper, no fill attributes.
+                """.trimIndent()
+                model.generateContent(prompt).text?.trim().orEmpty()
+            }
+            val start = aiResponse.indexOf('{')
+            val end = aiResponse.lastIndexOf('}')
+            if (start >= 0 && end > start) {
+                val json = JSONObject(aiResponse.substring(start, end + 1))
+                val keyword = json.optString("keyword", "").trim().lowercase(Locale.ROOT)
+                val svg = json.optString("svg", "").trim()
+
+                val results = ArrayList<OnlineIconChoice>()
+                if (svg.isNotBlank() && LucideVectorDrawable.parseSvgBody(svg).isNotEmpty()) {
+                    val aiKey = "ai:$slug"
+                    cacheLucideSvg(context, aiKey, svg)
+                    results.add(
+                        OnlineIconChoice(
+                            key = aiKey,
+                            label = pretty,
+                            svgBody = svg,
+                            colorRes = R.color.accent_text
+                        )
+                    )
+                }
+                if (keyword.isNotBlank() && keyword != query) {
+                    results.addAll(fetchLucideSearchResults(context, keyword, limit = 6))
+                }
+                if (results.isNotEmpty()) return results
+            }
+        } catch (_: Exception) {
+        }
+
+        // 2) Guaranteed offline custom vector fallback so search is never empty
+        val fallbackSvg = """<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="3.5"/>"""
+        val genKey = "gen:$slug"
+        cacheLucideSvg(context, genKey, fallbackSvg)
+        return listOf(
+            OnlineIconChoice(
+                key = genKey,
+                label = pretty,
+                svgBody = fallbackSvg,
+                colorRes = R.color.accent_text
+            )
+        )
     }
 
     fun applyLucideBadge(

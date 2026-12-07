@@ -1,6 +1,11 @@
 package com.example.expensetracker
 
+import android.Manifest
 import android.app.DatePickerDialog
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -11,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
@@ -28,6 +34,40 @@ class AddExpenseActivity : AppCompatActivity() {
     private val calendar: Calendar = Calendar.getInstance()
     private var editTxId: Long = -1L
     private var pendingCustomIconKey: String? = null
+    private var onSnapBitmapReady: ((Bitmap) -> Unit)? = null
+
+    private val snapCameraLauncher = registerForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap: Bitmap? ->
+        if (bitmap != null) onSnapBitmapReady?.invoke(bitmap)
+    }
+
+    private val snapGalleryLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val bitmap = try {
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            } catch (_: Exception) {
+                null
+            }
+            if (bitmap != null) {
+                onSnapBitmapReady?.invoke(bitmap)
+            } else {
+                Toast.makeText(this, "Could not read selected image", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private val snapCameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            snapCameraLauncher.launch(null)
+        } else {
+            Toast.makeText(this, "Camera permission denied", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private val incomeSources = listOf(
         IncomeSource("Salary", R.drawable.ic_kw_card, R.color.income),
@@ -47,6 +87,7 @@ class AddExpenseActivity : AppCompatActivity() {
         findViewById<View>(R.id.addExpenseRoot).applySystemBarInsets()
 
         findViewById<ImageView>(R.id.btnClose).setOnClickListener { finish() }
+        val btnAddAiSnap = findViewById<View>(R.id.btnAddAiSnap)
 
         // Segmented Type Toggle
         val toggleExpense = findViewById<TextView>(R.id.toggleExpense)
@@ -292,6 +333,81 @@ class AddExpenseActivity : AppCompatActivity() {
             } else {
                 editTxId = -1L
             }
+        } else {
+            val prefillTitle = intent.getStringExtra(EXTRA_PREFILL_TITLE)
+            val prefillCatName = intent.getStringExtra(EXTRA_PREFILL_CATEGORY)
+            val prefillAmount = intent.getLongExtra(EXTRA_PREFILL_AMOUNT, -1L)
+            if (!prefillTitle.isNullOrEmpty()) {
+                etNote.setText(prefillTitle)
+                etNote.setSelection(prefillTitle.length)
+            }
+            if (!prefillCatName.isNullOrEmpty()) {
+                val cat = Category.entries.firstOrNull { it.name == prefillCatName }
+                if (cat != null && cat != Category.INCOME) {
+                    selectedCategory = cat
+                    updateTypeSelection("EXPENSE")
+                }
+            }
+            if (prefillAmount > 0L) {
+                val amtStr = prefillAmount.toString()
+                etBigAmount.setText(amtStr)
+                etBigAmount.setSelection(amtStr.length)
+            }
+        }
+
+        onSnapBitmapReady = { bitmap ->
+            val loading = AppDialogs.showSnapAnalyzingDialog(this, bitmap)
+            SmartSnapAnalyzer.analyze(bitmap) { result ->
+                if (!isFinishing && !isDestroyed) {
+                    loading.dismiss()
+                    etNote.setText(result.title)
+                    etNote.setSelection(result.title.length)
+                    if (result.category != Category.INCOME) {
+                        selectedCategory = result.category
+                    }
+                    updateTypeSelection("EXPENSE")
+                    if (result.amount != null && result.amount > 0L) {
+                        val amtStr = result.amount.toString()
+                        etBigAmount.setText(amtStr)
+                        etBigAmount.setSelection(amtStr.length)
+                    } else {
+                        etBigAmount.requestFocus()
+                    }
+                    HapticHelper.confirm(btnAddAiSnap)
+                    Toast.makeText(
+                        this,
+                        "Detected: ${result.title} (${result.category.label})",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        btnAddAiSnap.setOnClickListener {
+            HapticHelper.tap(it)
+            AppDialogs.showPhotoOptionsSheet(
+                context = this,
+                hasPhoto = false,
+                onTakePhoto = {
+                    val granted = ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        snapCameraLauncher.launch(null)
+                    } else {
+                        AppDialogs.showPermissionDialog(
+                            context = this,
+                            iconRes = R.drawable.ic_camera,
+                            title = "Allow camera access?",
+                            message = "ExpenseTracker uses the camera to scan items and receipts for quick logging.",
+                            onAllow = { snapCameraPermissionLauncher.launch(Manifest.permission.CAMERA) }
+                        )
+                    }
+                },
+                onChooseGallery = { snapGalleryLauncher.launch("image/*") },
+                onRemovePhoto = {}
+            )
         }
 
         btnSave.setOnClickListener {
@@ -349,5 +465,8 @@ class AddExpenseActivity : AppCompatActivity() {
         const val EXTRA_INITIAL_TYPE = "extra_initial_type"
         const val EXTRA_EDIT_TX_ID = "extra_edit_tx_id"
         const val EXTRA_INITIAL_DATE_MILLIS = "extra_initial_date_millis"
+        const val EXTRA_PREFILL_TITLE = "extra_prefill_title"
+        const val EXTRA_PREFILL_CATEGORY = "extra_prefill_category"
+        const val EXTRA_PREFILL_AMOUNT = "extra_prefill_amount"
     }
 }
