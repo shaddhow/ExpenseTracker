@@ -632,7 +632,9 @@ class AddExpenseActivity : AppCompatActivity() {
     private fun launchVoiceRecognizer() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak expenses (e.g. Cha 20, Rickshaw 40)")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in Bangla or English (e.g. চা ২০ টাকা, রিকশা ৪০)")
         }
         try {
             voiceSpeechLauncher.launch(intent)

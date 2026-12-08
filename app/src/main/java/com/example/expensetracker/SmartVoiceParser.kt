@@ -78,8 +78,9 @@ object SmartVoiceParser {
     }
 
     fun parseOffline(transcript: String): List<VoiceItem> {
-        val segments = transcript
-            .split(Regex("""(?:\s*,\s*|\s+\band\b\s+|\s+\bar\b\s+|\s+\bebong\b\s+|\s*\+\s*)""", RegexOption.IGNORE_CASE))
+        val normalized = normalizeBanglaDigits(transcript)
+        val segments = normalized
+            .split(Regex("""(?:\s*,\s*|\s+\band\b\s+|\s+\bar\b\s+|\s+\bebong\b\s+|\s+আর\s+|\s+এবং\s+|\s*\+\s*)""", RegexOption.IGNORE_CASE))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
@@ -93,15 +94,18 @@ object SmartVoiceParser {
 
             val rawTitle = seg.replace(numMatch.value, " ")
                 .replace(Regex("""\b(taka|tk|bdt|spent|paid|for|got|received|er|ta|kore)\b""", RegexOption.IGNORE_CASE), " ")
+                .replace(Regex("""(টাকা|পয়সা|পয়সা|দিয়েছি|দিয়েছি|খরচ|পেয়েছি|পেয়েছি|করে|টা)"""), " ")
                 .replace(Regex("""\s+"""), " ")
                 .trim()
 
             val low = seg.lowercase(Locale.ROOT)
             val isIncome = low.contains("salary") || low.contains("income") ||
                 low.contains("received") || low.contains("paisi") ||
-                low.contains("bonus") || low.contains("pocket")
+                low.contains("bonus") || low.contains("pocket") ||
+                seg.contains("বেতন") || seg.contains("আয়") || seg.contains("আয়") ||
+                seg.contains("পেয়েছি") || seg.contains("পেয়েছি")
 
-            val category = if (isIncome) Category.INCOME else inferCategory(low)
+            val category = if (isIncome) Category.INCOME else inferCategory(low, seg)
             val title = rawTitle.ifEmpty { category.label }
                 .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
 
@@ -110,22 +114,43 @@ object SmartVoiceParser {
         return out
     }
 
-    private fun inferCategory(low: String): Category {
+    private fun normalizeBanglaDigits(input: String): String {
+        val bn = charArrayOf('০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯')
+        val sb = StringBuilder(input.length)
+        for (ch in input) {
+            val idx = bn.indexOf(ch)
+            sb.append(if (idx >= 0) ('0' + idx) else ch)
+        }
+        return sb.toString()
+    }
+
+    private fun inferCategory(low: String, raw: String): Category {
         return when {
             low.contains("cha") || low.contains("tea") || low.contains("coffee") ||
                 low.contains("chips") || low.contains("lunch") || low.contains("dinner") ||
                 low.contains("breakfast") || low.contains("food") || low.contains("biryani") ||
-                low.contains("fuchka") || low.contains("burger") || low.contains("milk") -> Category.FOOD
+                low.contains("fuchka") || low.contains("burger") || low.contains("milk") ||
+                raw.contains("চা") || raw.contains("খাবার") || raw.contains("ভাত") ||
+                raw.contains("বিরিয়ানি") || raw.contains("বিরিয়ানি") || raw.contains("নাস্তা") ||
+                raw.contains("দুধ") || raw.contains("চিপস") -> Category.FOOD
             low.contains("rickshaw") || low.contains("bus") || low.contains("cng") ||
                 low.contains("uber") || low.contains("pathao") || low.contains("train") ||
-                low.contains("bhara") || low.contains("metro") -> Category.TRANSPORT
+                low.contains("bhara") || low.contains("metro") ||
+                raw.contains("রিকশা") || raw.contains("বাস") || raw.contains("ভাড়া") ||
+                raw.contains("ভাড়া") || raw.contains("সিএনজি") || raw.contains("ট্রেন") -> Category.TRANSPORT
             low.contains("shirt") || low.contains("jeans") || low.contains("shoe") ||
-                low.contains("shop") || low.contains("bazar") -> Category.SHOPPING
+                low.contains("shop") || low.contains("bazar") ||
+                raw.contains("বাজার") || raw.contains("কেনাকাটা") || raw.contains("জামা") -> Category.SHOPPING
             low.contains("bill") || low.contains("wifi") || low.contains("net") ||
-                low.contains("recharge") || low.contains("current") || low.contains("gas") -> Category.BILLS
-            low.contains("medicine") || low.contains("doctor") || low.contains("pharmacy") -> Category.HEALTH
-            low.contains("book") || low.contains("pen") || low.contains("tuition") -> Category.EDUCATION
-            low.contains("movie") || low.contains("game") -> Category.LEISURE
+                low.contains("recharge") || low.contains("current") || low.contains("gas") ||
+                raw.contains("বিল") || raw.contains("রিচার্জ") || raw.contains("গ্যাস") ||
+                raw.contains("বিদ্যুৎ") -> Category.BILLS
+            low.contains("medicine") || low.contains("doctor") || low.contains("pharmacy") ||
+                raw.contains("ওষুধ") || raw.contains("ডাক্তার") -> Category.HEALTH
+            low.contains("book") || low.contains("pen") || low.contains("tuition") ||
+                raw.contains("বই") || raw.contains("খাতা") || raw.contains("টিউশন") -> Category.EDUCATION
+            low.contains("movie") || low.contains("game") ||
+                raw.contains("সিনেমা") || raw.contains("গেম") -> Category.LEISURE
             else -> Category.OTHER
         }
     }
