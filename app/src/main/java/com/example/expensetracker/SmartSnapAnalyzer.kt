@@ -11,6 +11,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,8 +57,8 @@ object SmartSnapAnalyzer {
 
         val scaled = scaleDown(bitmap, 1280)
         scope.launch {
-            var lastError: Exception? = null
-            for (modelName in listOf("gemini-2.5-flash", "gemini-2.0-flash")) {
+            var firstError: Exception? = null
+            for (modelName in listOf("gemini-3.5-flash-lite", "gemini-3.5-flash")) {
                 try {
                     val parsed = callGemini(modelName, scaled)
                     if (parsed != null) {
@@ -66,19 +67,19 @@ object SmartSnapAnalyzer {
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Gemini ($modelName) failed: ${e.message}", e)
-                    lastError = e
+                    if (firstError == null) firstError = e
                 }
             }
 
             val friendlyError = when {
-                lastError?.message?.contains("App Check", ignoreCase = true) == true ||
-                    lastError?.message?.contains("403", ignoreCase = true) == true ->
+                firstError?.message?.contains("App Check", ignoreCase = true) == true ||
+                    firstError?.message?.contains("403", ignoreCase = true) == true ->
                     "AI Scan temporarily blocked by App Check. Try again shortly."
-                lastError?.message?.contains("Unable to resolve host", ignoreCase = true) == true ||
-                    lastError?.message?.contains("timeout", ignoreCase = true) == true ->
+                firstError?.message?.contains("Unable to resolve host", ignoreCase = true) == true ||
+                    firstError?.message?.contains("timeout", ignoreCase = true) == true ->
                     "Network error while scanning. Check your internet and try again."
                 else ->
-                    "Could not identify item (${lastError?.localizedMessage?.take(60) ?: "Try a clearer photo"})."
+                    "Could not identify item (${firstError?.localizedMessage?.take(90) ?: "Try a clearer photo"})."
             }
             mainHandler.post { onResult(null, friendlyError) }
         }
@@ -86,7 +87,12 @@ object SmartSnapAnalyzer {
 
     private suspend fun callGemini(modelName: String, bitmap: Bitmap): SnapResult? {
         val model = Firebase.ai(backend = GenerativeBackend.googleAI())
-            .generativeModel(modelName)
+            .generativeModel(
+                modelName = modelName,
+                generationConfig = generationConfig {
+                    responseMimeType = "application/json"
+                }
+            )
 
         val prompt = """
             You are an expense scanner for a Bangladeshi personal finance app (SpendSnap, BDT).

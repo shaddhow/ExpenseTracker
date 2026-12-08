@@ -45,7 +45,7 @@ object SmartVoiceParser {
     private suspend fun tryGeminiParse(transcript: String): List<VoiceItem>? {
         return try {
             val model = Firebase.ai(backend = GenerativeBackend.googleAI())
-                .generativeModel("gemini-2.5-flash")
+                .generativeModel("gemini-3.5-flash-lite")
             val prompt = """
                 Extract all expenses or incomes mentioned in this spoken text (may be English, Banglish, or Bangla):
                 "$transcript"

@@ -493,7 +493,7 @@ object SmartIconResolver {
         try {
             val aiResponse = runBlocking {
                 val model = Firebase.ai(backend = GenerativeBackend.googleAI())
-                    .generativeModel("gemini-2.5-flash")
+                    .generativeModel("gemini-3.5-flash-lite")
                 val prompt = """
                     User wants a minimalist 24x24 stroke icon for "$query".
                     Reply ONLY with valid JSON (no markdown):

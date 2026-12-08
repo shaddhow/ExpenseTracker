@@ -177,7 +177,7 @@ object MfsTransactionParser {
     private suspend fun tryGeminiParse(text: String): ParsedMfsTx? {
         return try {
             val model = Firebase.ai(backend = GenerativeBackend.googleAI())
-                .generativeModel("gemini-2.5-flash")
+                .generativeModel("gemini-3.5-flash-lite")
             val prompt = """
                 Parse this Bangladeshi mobile wallet (bKash, Nagad, Rocket, Upay, CellFin) or bank/card SMS/notification into JSON.
                 Message: "$text"
