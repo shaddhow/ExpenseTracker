@@ -320,35 +320,35 @@
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/btnQuickBudget"
+                android:id="@+id/btnQuickVoice"
                 style="@style/QuickAction">
 
                 <ImageView
-                    android:id="@+id/iconQuickBudget"
+                    android:id="@+id/iconQuickVoice"
                     style="@style/QuickActionIcon"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_quick_budget"
+                    android:src="@drawable/ic_mic"
                     app:tint="@color/accent_text" />
 
                 <TextView
                     style="@style/QuickActionLabel"
-                    android:text="Budget" />
+                    android:text="Voice" />
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/btnQuickAi"
+                android:id="@+id/btnQuickSms"
                 style="@style/QuickAction">
 
                 <ImageView
-                    android:id="@+id/iconQuickAi"
+                    android:id="@+id/iconQuickSms"
                     style="@style/QuickActionIcon"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_quick_ai"
+                    android:src="@drawable/ic_sms"
                     app:tint="@color/accent_text" />
 
                 <TextView
                     style="@style/QuickActionLabel"
-                    android:text="Insights" />
+                    android:text="SMS" />
             </LinearLayout>
         </LinearLayout>
 

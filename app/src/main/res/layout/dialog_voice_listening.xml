@@ -124,7 +124,7 @@
         android:layout_marginTop="8dp"
         android:gravity="center"
         android:minHeight="44dp"
-        android:text="Say e.g. \"Cha 20, Rickshaw 40\" or \"Medicine 100\""
+        android:text="Say e.g. &quot;Cha 20, Rickshaw 40&quot; or &quot;Medicine 100&quot;"
         android:textColor="@color/text_secondary"
         android:textSize="14sp" />
 

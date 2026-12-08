@@ -1,6 +1,9 @@
 package com.example.expensetracker
 
 import android.Manifest
+import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -8,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -63,6 +67,31 @@ class DashboardFragment : Fragment() {
             launchSnapCamera()
         } else if (isAdded) {
             AppFeedback.show(requireActivity(), "Camera permission denied", AppFeedback.Tone.ERROR)
+        }
+    }
+
+    private val voiceSpeechLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && isAdded) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                handleVoiceTranscript(spoken)
+            }
+        }
+    }
+
+    private val voicePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && isAdded) {
+            launchVoiceLog()
+        } else if (isAdded) {
+            AppFeedback.show(requireActivity(), "Microphone permission denied", AppFeedback.Tone.ERROR)
         }
     }
 
@@ -477,7 +506,7 @@ class DashboardFragment : Fragment() {
             openHistory()
         }
 
-        view.findViewById<View>(R.id.btnQuickBudget).setOnClickListener {
+        view.findViewById<View>(R.id.tvHeroBudgetPill).setOnClickListener {
             HapticHelper.tap(it)
             val budget = UserManager.getMonthlyBudget(requireContext())
             val spent = currentMonthExpenses()
@@ -489,6 +518,7 @@ class DashboardFragment : Fragment() {
             ) { newBudget ->
                 UserManager.saveMonthlyBudget(requireContext(), newBudget)
                 CloudSyncManager.saveProfile(UserManager.getUserName(requireContext()), newBudget)
+                refreshData(view)
                 AppFeedback.show(
                     requireActivity(),
                     "Budget set to ${Format.taka(newBudget)}",
@@ -496,9 +526,27 @@ class DashboardFragment : Fragment() {
                 )
             }
         }
-        view.findViewById<View>(R.id.btnQuickAi).setOnClickListener {
+        view.findViewById<View>(R.id.btnQuickVoice).setOnClickListener {
             HapticHelper.tap(it)
-            (activity as? MainActivity)?.openTab(2)
+            val granted = ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                launchVoiceLog()
+            } else {
+                AppDialogs.showPermissionDialog(
+                    context = requireContext(),
+                    iconRes = R.drawable.ic_mic,
+                    title = "Allow microphone access?",
+                    message = "SpendSnap uses the microphone for Voice Log so you can speak expenses naturally.",
+                    onAllow = { voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                )
+            }
+        }
+        view.findViewById<View>(R.id.btnQuickSms).setOnClickListener {
+            HapticHelper.tap(it)
+            openPasteSms()
         }
     }
 
@@ -525,8 +573,8 @@ class DashboardFragment : Fragment() {
             R.id.cardThisWeek,
             R.id.iconQuickAdd,
             R.id.iconQuickAiScan,
-            R.id.iconQuickBudget,
-            R.id.iconQuickAi
+            R.id.iconQuickVoice,
+            R.id.iconQuickSms
         )
         targets.forEach { id ->
             view.findViewById<View>(id)?.let { v ->
@@ -678,5 +726,121 @@ class DashboardFragment : Fragment() {
                 }
             )
         }
+    }
+
+    // ---- Voice Log & Paste SMS ------------------------------------------------------------
+
+    private fun launchVoiceLog() {
+        if (android.speech.SpeechRecognizer.isRecognitionAvailable(requireContext())) {
+            AppDialogs.showVoiceListeningSheet(requireContext()) { transcript ->
+                handleVoiceTranscript(transcript)
+            }
+            return
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak expenses (e.g. Cha 20, Rickshaw 40)")
+        }
+        try {
+            voiceSpeechLauncher.launch(intent)
+        } catch (_: Exception) {
+            AppFeedback.show(requireActivity(), "Voice input unavailable on this device", AppFeedback.Tone.ERROR)
+        }
+    }
+
+    private fun handleVoiceTranscript(transcript: String) {
+        AppFeedback.show(requireActivity(), "Parsing voice...")
+        SmartVoiceParser.parse(transcript) { items ->
+            if (!isAdded) return@parse
+            if (items.isEmpty()) {
+                AppFeedback.show(requireActivity(), "Could not understand \"$transcript\"", AppFeedback.Tone.ERROR)
+                return@parse
+            }
+            val priced = items.filter { it.amount > 0L }
+            if (priced.isEmpty()) {
+                val first = items.first()
+                startActivity(
+                    Intent(requireContext(), AddExpenseActivity::class.java)
+                        .putExtra(AddExpenseActivity.EXTRA_PREFILL_TITLE, first.title)
+                        .putExtra(AddExpenseActivity.EXTRA_PREFILL_CATEGORY, first.category.name)
+                )
+                return@parse
+            }
+            AppDialogs.showVoiceReviewSheet(
+                context = requireContext(),
+                transcript = transcript,
+                items = priced,
+                onSaveAll = { chosen ->
+                    val nowMs = System.currentTimeMillis()
+                    chosen.forEachIndexed { i, item ->
+                        TransactionRepository.add(
+                            context = requireContext(),
+                            title = item.title,
+                            category = item.category,
+                            amount = item.amount,
+                            isIncome = item.isIncome,
+                            timeMillis = nowMs + i
+                        )
+                    }
+                    NotificationHelper.checkAndNotifyBudget(requireContext())
+                    view?.let { refreshData(it) }
+                    AppFeedback.show(
+                        requireActivity(),
+                        "Saved ${chosen.size} ${if (chosen.size == 1) "item" else "items"} from Voice",
+                        AppFeedback.Tone.SUCCESS
+                    )
+                }
+            )
+        }
+    }
+
+    private fun openPasteSms() {
+        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clipText = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(requireContext())?.toString()?.trim()
+        val prefillSms = clipText?.takeIf { MfsTransactionParser.looksLikeFinancialAlert(it) }
+
+        AppDialogs.showPasteSmsSheet(
+            context = requireContext(),
+            initialSms = prefillSms,
+            onAutoFill = { parsed, includeFee ->
+                val finalAmt = if (!parsed.isIncome && includeFee) parsed.amount + parsed.fee else parsed.amount
+                val finalTitle = if (!parsed.isIncome && includeFee && parsed.fee > 0L) {
+                    "${parsed.title} (+৳${parsed.fee} fee)"
+                } else {
+                    parsed.title
+                }
+                val intent = Intent(requireContext(), AddExpenseActivity::class.java)
+                    .putExtra(AddExpenseActivity.EXTRA_PREFILL_TITLE, finalTitle)
+                    .putExtra(AddExpenseActivity.EXTRA_PREFILL_CATEGORY, parsed.category.name)
+                    .putExtra(AddExpenseActivity.EXTRA_PREFILL_AMOUNT, finalAmt)
+                startActivity(intent)
+            },
+            onSave = { parsed, includeFee ->
+                val dedupKey = parsed.trxId
+                if (dedupKey != null && UserManager.hasProcessedTrxId(requireContext(), dedupKey)) {
+                    AppFeedback.show(requireActivity(), "TrxID $dedupKey was already logged")
+                    return@showPasteSmsSheet
+                }
+                if (dedupKey != null) UserManager.markProcessedTrxId(requireContext(), dedupKey)
+                val finalAmt = if (!parsed.isIncome && includeFee) parsed.amount + parsed.fee else parsed.amount
+                val finalTitle = if (!parsed.isIncome && includeFee && parsed.fee > 0L) {
+                    "${parsed.title} (+৳${parsed.fee} fee)"
+                } else {
+                    parsed.title
+                }
+                TransactionRepository.add(
+                    context = requireContext(),
+                    title = finalTitle,
+                    category = parsed.category,
+                    amount = finalAmt,
+                    isIncome = parsed.isIncome,
+                    timeMillis = System.currentTimeMillis()
+                )
+                if (!parsed.isIncome) NotificationHelper.checkAndNotifyBudget(requireContext())
+                view?.let { refreshData(it) }
+                AppFeedback.show(requireActivity(), "Saved ${Format.taka(finalAmt)}", AppFeedback.Tone.SUCCESS)
+            }
+        )
     }
 }
