@@ -67,6 +67,8 @@ object AuthManager {
                 }
         } catch (e: ApiException) {
             onError("Google sign-in canceled or failed (${e.statusCode})")
+        } catch (e: Exception) {
+            onError(e.localizedMessage ?: "Google sign-in failed")
         }
     }
 

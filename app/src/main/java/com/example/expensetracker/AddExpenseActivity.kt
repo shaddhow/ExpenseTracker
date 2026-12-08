@@ -400,29 +400,45 @@ class AddExpenseActivity : AppCompatActivity() {
         }
 
         onSnapBitmapReady = { bitmap ->
-            val loading = AppDialogs.showSnapAnalyzingDialog(this, bitmap)
-            SmartSnapAnalyzer.analyze(bitmap) { result ->
-                if (!isFinishing && !isDestroyed) {
-                    loading.dismiss()
-                    etNote.setText(result.title)
-                    etNote.setSelection(result.title.length)
-                    if (result.category != Category.INCOME) {
-                        selectedCategory = result.category
+            if (!SmartSnapAnalyzer.isOnline(this)) {
+                Toast.makeText(
+                    this,
+                    "AI Scan needs internet. Connect to Wi-Fi or mobile data.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                val loading = AppDialogs.showSnapAnalyzingDialog(this, bitmap)
+                SmartSnapAnalyzer.analyze(this, bitmap) { result, errorMsg ->
+                    if (!isFinishing && !isDestroyed) {
+                        loading.dismiss()
+                        if (result == null) {
+                            Toast.makeText(
+                                this,
+                                errorMsg ?: "Could not identify item",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@analyze
+                        }
+                        etNote.setText(result.title)
+                        etNote.setSelection(result.title.length)
+                        if (result.category != Category.INCOME) {
+                            selectedCategory = result.category
+                        }
+                        updateTypeSelection("EXPENSE")
+                        if (result.amount != null && result.amount > 0L) {
+                            val amtStr = result.amount.toString()
+                            etBigAmount.setText(amtStr)
+                            etBigAmount.setSelection(amtStr.length)
+                        } else {
+                            etBigAmount.requestFocus()
+                        }
+                        HapticHelper.confirm(btnAddAiSnap)
+                        Toast.makeText(
+                            this,
+                            "Detected: ${result.title} (${result.category.label})",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
-                    updateTypeSelection("EXPENSE")
-                    if (result.amount != null && result.amount > 0L) {
-                        val amtStr = result.amount.toString()
-                        etBigAmount.setText(amtStr)
-                        etBigAmount.setSelection(amtStr.length)
-                    } else {
-                        etBigAmount.requestFocus()
-                    }
-                    HapticHelper.confirm(btnAddAiSnap)
-                    Toast.makeText(
-                        this,
-                        "Detected: ${result.title} (${result.category.label})",
-                        Toast.LENGTH_SHORT
-                    ).show()
                 }
             }
         }

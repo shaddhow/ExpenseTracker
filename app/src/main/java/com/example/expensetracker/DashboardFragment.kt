@@ -610,13 +610,29 @@ class DashboardFragment : Fragment() {
     }
 
     private fun handleSnapBitmap(bitmap: Bitmap) {
+        if (!SmartSnapAnalyzer.isOnline(requireContext())) {
+            AppFeedback.show(
+                requireActivity(),
+                "AI Scan needs internet. Connect to Wi-Fi or mobile data.",
+                AppFeedback.Tone.ERROR
+            )
+            return
+        }
         val loadingDialog = AppDialogs.showSnapAnalyzingDialog(requireContext(), bitmap)
-        SmartSnapAnalyzer.analyze(bitmap) { result ->
+        SmartSnapAnalyzer.analyze(requireContext(), bitmap) { result, errorMsg ->
             if (!isAdded) {
                 loadingDialog.dismiss()
                 return@analyze
             }
             loadingDialog.dismiss()
+            if (result == null) {
+                AppFeedback.show(
+                    requireActivity(),
+                    errorMsg ?: "Could not identify item",
+                    AppFeedback.Tone.ERROR
+                )
+                return@analyze
+            }
             AppDialogs.showSnapQuickLogSheet(
                 context = requireContext(),
                 bitmap = bitmap,

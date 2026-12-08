@@ -73,7 +73,15 @@ class WelcomeActivity : AppCompatActivity() {
         }
 
         btnGoogle.setOnClickListener {
-            googleSignInLauncher.launch(AuthManager.signInIntent(this))
+            try {
+                googleSignInLauncher.launch(AuthManager.signInIntent(this))
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    e.localizedMessage ?: "Google Sign-In is unavailable on this device",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
