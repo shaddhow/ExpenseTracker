@@ -14,3 +14,5 @@ app/google-services.json
 .externalNativeBuild
 .cxx
 PROJECT_NOTES.md
+keystore.properties
+*.jks
