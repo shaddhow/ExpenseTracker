@@ -475,7 +475,7 @@ class AddExpenseActivity : AppCompatActivity() {
             SmartVoiceParser.parse(transcript) { items ->
                 if (isFinishing || isDestroyed) return@parse
                 if (items.isEmpty()) {
-                    Toast.makeText(this, "Could not find an amount in \"$transcript\"", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Could not understand \"$transcript\"", Toast.LENGTH_LONG).show()
                     return@parse
                 }
                 if (items.size == 1) {
@@ -488,16 +488,29 @@ class AddExpenseActivity : AppCompatActivity() {
                         selectedCategory = single.category
                         updateTypeSelection("EXPENSE")
                     }
-                    val amtStr = single.amount.toString()
-                    etBigAmount.setText(amtStr)
-                    etBigAmount.setSelection(amtStr.length)
+                    if (single.amount > 0L) {
+                        val amtStr = single.amount.toString()
+                        etBigAmount.setText(amtStr)
+                        etBigAmount.setSelection(amtStr.length)
+                    } else {
+                        etBigAmount.requestFocus()
+                    }
                     HapticHelper.confirm(btnAddVoiceLog)
                     Toast.makeText(this, "Voice filled: ${single.title}", Toast.LENGTH_SHORT).show()
                 } else {
+                    val pricedItems = items.filter { it.amount > 0L }
+                    if (pricedItems.isEmpty()) {
+                        val first = items.first()
+                        etNote.setText(first.title)
+                        selectedCategory = first.category
+                        updateTypeSelection("EXPENSE")
+                        etBigAmount.requestFocus()
+                        return@parse
+                    }
                     AppDialogs.showVoiceReviewSheet(
                         context = this,
                         transcript = transcript,
-                        items = items,
+                        items = pricedItems,
                         onSaveAll = { chosen ->
                             val nowMs = System.currentTimeMillis()
                             chosen.forEachIndexed { i, item ->
@@ -646,11 +659,16 @@ class AddExpenseActivity : AppCompatActivity() {
     }
 
     private fun launchVoiceRecognizer() {
+        if (android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
+            AppDialogs.showVoiceListeningSheet(this) { transcript ->
+                onVoiceTranscriptReady?.invoke(transcript)
+            }
+            return
+        }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in Bangla or English (e.g. চা ২০ টাকা, রিকশা ৪০)")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak expenses (e.g. Cha 20, Rickshaw 40)")
         }
         try {
             voiceSpeechLauncher.launch(intent)

@@ -204,6 +204,8 @@ class HistoryFragment : Fragment() {
                 dayList.forEach { grouped.add(TransactionListItem.Row(it)) }
             }
         }
-        adapter.submitList(grouped)
+        adapter.submitList(grouped) {
+            adapter.notifyDataSetChanged()
+        }
     }
 }

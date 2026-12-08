@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_bottom_sheet"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="24dp">
+
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_marginBottom="16dp"
+        android:background="@color/border_subtle" />
+
+    <!-- Header + Language Switch Pill -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-black"
+            android:text="Voice Log"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/tvVoiceLangToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_tab_inactive"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-bold"
+            android:gravity="center"
+            android:paddingHorizontal="12dp"
+            android:text="English (EN)"
+            android:textColor="@color/accent_text"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Animated Mic + Equalizer Sound-Wave Bars -->
+    <FrameLayout
+        android:layout_width="112dp"
+        android:layout_height="112dp"
+        android:layout_marginTop="20dp">
+
+        <View
+            android:id="@+id/vVoicePulse"
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            android:alpha="0.22"
+            android:background="@drawable/bg_badge_circle"
+            android:backgroundTint="@color/lime" />
+
+        <LinearLayout
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_badge_circle"
+            android:backgroundTint="@color/lime"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/barVoice1"
+                android:layout_width="4dp"
+                android:layout_height="14dp"
+                android:layout_marginHorizontal="2dp"
+                android:background="@color/on_lime" />
+
+            <View
+                android:id="@+id/barVoice2"
+                android:layout_width="4dp"
+                android:layout_height="24dp"
+                android:layout_marginHorizontal="2dp"
+                android:background="@color/on_lime" />
+
+            <View
+                android:id="@+id/barVoice3"
+                android:layout_width="4dp"
+                android:layout_height="32dp"
+                android:layout_marginHorizontal="2dp"
+                android:background="@color/on_lime" />
+
+            <View
+                android:id="@+id/barVoice4"
+                android:layout_width="4dp"
+                android:layout_height="24dp"
+                android:layout_marginHorizontal="2dp"
+                android:background="@color/on_lime" />
+
+            <View
+                android:id="@+id/barVoice5"
+                android:layout_width="4dp"
+                android:layout_height="14dp"
+                android:layout_marginHorizontal="2dp"
+                android:background="@color/on_lime" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvVoiceStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:fontFamily="sans-serif-bold"
+        android:text="Listening..."
+        android:textColor="@color/accent_text"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/tvVoiceLiveText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:minHeight="44dp"
+        android:text="Say e.g. \"Cha 20, Rickshaw 40\" or \"Medicine 100\""
+        android:textColor="@color/text_secondary"
+        android:textSize="14sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnVoiceCancel"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_tab_inactive"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-bold"
+            android:gravity="center"
+            android:paddingHorizontal="20dp"
+            android:text="Cancel"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/btnVoiceDone"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_lime_button_14"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-black"
+            android:gravity="center"
+            android:text="Done"
+            android:textColor="@color/on_lime"
+            android:textSize="14.5sp" />
+    </LinearLayout>
+</LinearLayout>

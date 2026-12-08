@@ -557,6 +557,7 @@ class DashboardFragment : Fragment() {
             empty.visibility = View.GONE
             val items = all.take(5).map { TransactionListItem.Row(it) }
             recentAdapter.submitList(items) {
+                recentAdapter.notifyDataSetChanged()
                 list.post {
                     list.requestLayout()
                     view.requestLayout()
@@ -638,7 +639,7 @@ class DashboardFragment : Fragment() {
                 bitmap = bitmap,
                 result = result,
                 onSave = { title, category, amount ->
-                    TransactionRepository.add(
+                    val newId = TransactionRepository.add(
                         context = requireContext(),
                         title = title,
                         category = category,
@@ -647,7 +648,19 @@ class DashboardFragment : Fragment() {
                         timeMillis = System.currentTimeMillis()
                     )
                     NotificationHelper.checkAndNotifyBudget(requireContext())
-                    view?.let { refreshData(it) }
+                    view?.let { root ->
+                        refreshData(root)
+                        if (newId > 0L) {
+                            SmartIconResolver.autoAssignIconForTransaction(
+                                requireContext(),
+                                newId,
+                                title,
+                                category
+                            ) {
+                                if (isAdded) recentAdapter.notifyDataSetChanged()
+                            }
+                        }
+                    }
                     AppFeedback.show(
                         requireActivity(),
                         "Saved ${Format.taka(amount)}",

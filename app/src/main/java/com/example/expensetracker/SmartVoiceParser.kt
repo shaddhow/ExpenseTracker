@@ -5,6 +5,7 @@ import android.os.Looper
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,13 +46,21 @@ object SmartVoiceParser {
     private suspend fun tryGeminiParse(transcript: String): List<VoiceItem>? {
         return try {
             val model = Firebase.ai(backend = GenerativeBackend.googleAI())
-                .generativeModel("gemini-3.5-flash-lite")
+                .generativeModel(
+                    modelName = "gemini-3.5-flash-lite",
+                    generationConfig = generationConfig {
+                        responseMimeType = "application/json"
+                    }
+                )
             val prompt = """
                 Extract all expenses or incomes mentioned in this spoken text (may be English, Banglish, or Bangla):
                 "$transcript"
-                Example: "Cha 20 taka ar rickshaw 40 taka, lunch 180" -> 3 items.
-                Reply ONLY with a valid JSON array (no markdown):
-                [{"title":"Short item name","category":"Food|Transport|Shopping|Bills|Leisure|Education|Health|Other|Income","amount":20,"isIncome":false}]
+                Rules:
+                - Always convert Bangla script item names to clean English or standard Banglish (e.g. "মেডিসিন" -> "Medicine", "চা" -> "Cha", "রিকশা" -> "Rickshaw", "ভাত" -> "Lunch").
+                - If the user did not mention any price/amount (e.g. just "Medicine" or "Rickshaw"), still return 1 item with "amount":0.
+                - Example: "Cha 20 taka ar rickshaw 40 taka, lunch 180" -> 3 items.
+                Reply ONLY with a valid JSON array:
+                [{"title":"Short English/Banglish item name","category":"Food|Transport|Shopping|Bills|Leisure|Education|Health|Other|Income","amount":20,"isIncome":false}]
             """.trimIndent()
 
             val raw = model.generateContent(prompt).text?.trim().orEmpty()
@@ -63,8 +72,7 @@ object SmartVoiceParser {
             val list = ArrayList<VoiceItem>()
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
-                val amount = obj.optLong("amount", 0L)
-                if (amount <= 0L) continue
+                val amount = obj.optLong("amount", 0L).coerceAtLeast(0L)
                 val isIncome = obj.optBoolean("isIncome", false)
                 val catName = obj.optString("category", "Other")
                 val category = if (isIncome) Category.INCOME else mapCategory(catName)
@@ -88,11 +96,10 @@ object SmartVoiceParser {
         val out = ArrayList<VoiceItem>()
 
         for (seg in segments) {
-            val numMatch = numberRegex.find(seg) ?: continue
-            val amount = numMatch.groupValues[1].toDoubleOrNull()?.roundToLong() ?: continue
-            if (amount <= 0L) continue
+            val numMatch = numberRegex.find(seg)
+            val amount = numMatch?.groupValues?.get(1)?.toDoubleOrNull()?.roundToLong()?.coerceAtLeast(0L) ?: 0L
 
-            val rawTitle = seg.replace(numMatch.value, " ")
+            val rawTitle = (if (numMatch != null) seg.replace(numMatch.value, " ") else seg)
                 .replace(Regex("""\b(taka|tk|bdt|spent|paid|for|got|received|er|ta|kore)\b""", RegexOption.IGNORE_CASE), " ")
                 .replace(Regex("""(টাকা|পয়সা|পয়সা|দিয়েছি|দিয়েছি|খরচ|পেয়েছি|পেয়েছি|করে|টা)"""), " ")
                 .replace(Regex("""\s+"""), " ")
@@ -106,12 +113,34 @@ object SmartVoiceParser {
                 seg.contains("পেয়েছি") || seg.contains("পেয়েছি")
 
             val category = if (isIncome) Category.INCOME else inferCategory(low, seg)
-            val title = rawTitle.ifEmpty { category.label }
+            val cleanTitle = translateBanglaWord(rawTitle).ifEmpty { category.label }
                 .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
 
-            out.add(VoiceItem(title = title, category = category, amount = amount, isIncome = isIncome))
+            if (amount > 0L || segments.size == 1) {
+                out.add(VoiceItem(title = cleanTitle, category = category, amount = amount, isIncome = isIncome))
+            }
         }
         return out
+    }
+
+    private fun translateBanglaWord(raw: String): String {
+        return when (raw.trim()) {
+            "মেডিসিন", "ওষুধ" -> "Medicine"
+            "ডাক্তার" -> "Doctor"
+            "চা" -> "Cha"
+            "রিকশা" -> "Rickshaw"
+            "ভাড়া", "ভাড়া" -> "Transport"
+            "খাবার", "ভাত" -> "Food"
+            "বিরিয়ানি", "বিরিয়ানি" -> "Biryani"
+            "নাস্তা" -> "Snacks"
+            "দুধ" -> "Milk"
+            "চিপস" -> "Chips"
+            "বাজার" -> "Bazar"
+            "বিল" -> "Bill"
+            "রিচার্জ" -> "Recharge"
+            "বেতন" -> "Salary"
+            else -> raw
+        }
     }
 
     private fun normalizeBanglaDigits(input: String): String {
