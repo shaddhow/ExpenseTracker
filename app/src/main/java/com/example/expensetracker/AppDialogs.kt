@@ -205,6 +205,51 @@ object AppDialogs {
         dialog.show()
     }
 
+    fun showDeleteAccountDialog(context: Context, onConfirmDelete: () -> Unit) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_confirm, null)
+        val dialog = createStyledDialog(context, view)
+
+        val ivBadge = view.findViewById<ImageView>(R.id.ivDialogBadge)
+        val tvTitle = view.findViewById<TextView>(R.id.tvDialogTitle)
+        val tvMessage = view.findViewById<TextView>(R.id.tvDialogMessage)
+        val btnCancel = view.findViewById<TextView>(R.id.btnDialogCancel)
+        val btnConfirm = view.findViewById<TextView>(R.id.btnDialogConfirm)
+
+        styleBadge(context, ivBadge, R.drawable.ic_delete, R.color.expense, R.color.chip_expense_bg)
+        tvTitle.text = "Delete account?"
+        tvMessage.text = "This permanently deletes your cloud backup, local transactions, and SpendSnap account. This cannot be undone."
+        btnConfirm.text = "Delete"
+
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnConfirm.setOnClickListener {
+            dialog.dismiss()
+            onConfirmDelete()
+        }
+        dialog.show()
+    }
+
+    fun showPrivacyPolicyDialog(context: Context) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_confirm, null)
+        val dialog = createStyledDialog(context, view)
+
+        val ivBadge = view.findViewById<ImageView>(R.id.ivDialogBadge)
+        val tvTitle = view.findViewById<TextView>(R.id.tvDialogTitle)
+        val tvMessage = view.findViewById<TextView>(R.id.tvDialogMessage)
+        val btnCancel = view.findViewById<TextView>(R.id.btnDialogCancel)
+        val btnConfirm = view.findViewById<TextView>(R.id.btnDialogConfirm)
+
+        styleBadge(context, ivBadge, R.drawable.ic_info, R.color.info, R.color.info_soft)
+        tvTitle.text = "Privacy & Data"
+        tvMessage.text = "SpendSnap stores your transactions locally on your device. If you sign in with Google, your data syncs securely to your private Firebase account.\n\nCamera & Microphone are used only when you tap AI Scan or Voice Log. MFS Auto-Detect (if enabled) only reads financial alerts to log transactions and never shares personal messages."
+
+        btnCancel.visibility = View.GONE
+        btnConfirm.text = "Got it"
+        btnConfirm.setBackgroundResource(R.drawable.bg_lime_button_14)
+        btnConfirm.setTextColor(ContextCompat.getColor(context, R.color.on_lime))
+        btnConfirm.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
     fun showPermissionDialog(
         context: Context,
         @DrawableRes iconRes: Int,

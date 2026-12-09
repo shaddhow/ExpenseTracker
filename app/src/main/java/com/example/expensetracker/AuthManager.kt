@@ -8,6 +8,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 
@@ -77,5 +78,31 @@ object AuthManager {
         googleClient(context).signOut().addOnCompleteListener {
             onComplete()
         }
+    }
+
+    fun deleteAccount(
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val user = auth.currentUser
+        if (user == null) {
+            onSuccess()
+            return
+        }
+        user.delete()
+            .addOnSuccessListener {
+                googleClient(context).signOut().addOnCompleteListener {
+                    onSuccess()
+                }
+            }
+            .addOnFailureListener { e ->
+                val msg = if (e is FirebaseAuthRecentLoginRequiredException) {
+                    "For security, please log out and sign in again before deleting your account."
+                } else {
+                    e.localizedMessage ?: "Could not delete account"
+                }
+                onError(msg)
+            }
     }
 }

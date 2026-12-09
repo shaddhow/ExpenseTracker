@@ -103,4 +103,29 @@ object CloudSyncManager {
                 onComplete(false, e.localizedMessage ?: "Cloud sync failed")
             }
     }
+
+    /**
+     * Deletes the signed-in user's Firestore transactions and profile document.
+     */
+    fun deleteAllCloudData(onComplete: (Boolean, String?) -> Unit) {
+        val uid = AuthManager.currentUser()?.uid
+        if (uid == null) {
+            onComplete(true, null)
+            return
+        }
+        txCollection(uid).get()
+            .addOnSuccessListener { snapshot ->
+                val batch = db.batch()
+                for (doc in snapshot.documents) {
+                    batch.delete(doc.reference)
+                }
+                batch.delete(userDoc(uid))
+                batch.commit()
+                    .addOnSuccessListener { onComplete(true, null) }
+                    .addOnFailureListener { e -> onComplete(false, e.localizedMessage) }
+            }
+            .addOnFailureListener { e ->
+                onComplete(false, e.localizedMessage)
+            }
+    }
 }

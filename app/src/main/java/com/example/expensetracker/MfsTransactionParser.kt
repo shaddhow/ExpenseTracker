@@ -31,7 +31,7 @@ object MfsTransactionParser {
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     private val AMOUNT_REGEX = Regex(
         """(?:bdt|tk\.?|taka|৳)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
